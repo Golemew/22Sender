@@ -81,5 +81,6 @@ export function useGroups() {
     addGroup,
     updateGroup,
     deleteGroup,
+    addMembersToGroup,
   };
 }
