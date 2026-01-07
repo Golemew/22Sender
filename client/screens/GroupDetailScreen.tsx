@@ -1,5 +1,5 @@
 import React, { useState, useMemo } from "react";
-import { View, ScrollView, StyleSheet, Pressable, TextInput, Alert } from "react-native";
+import { View, ScrollView, StyleSheet, Pressable, TextInput, Alert, Modal } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useNavigation, useRoute, RouteProp } from "@react-navigation/native";
 import { Feather } from "@expo/vector-icons";
@@ -13,6 +13,7 @@ import { Spacing, BorderRadius } from "@/constants/theme";
 import { RootStackParamList } from "@/navigation/RootStackNavigator";
 import { useGroups } from "@/hooks/useGroups";
 import { useContacts } from "@/hooks/useContacts";
+import { generateId, saveContacts } from "@/lib/storage";
 
 type RouteProps = RouteProp<RootStackParamList, "GroupDetail">;
 
@@ -21,8 +22,8 @@ export default function GroupDetailScreen() {
   const { theme } = useTheme();
   const navigation = useNavigation();
   const route = useRoute<RouteProps>();
-  const { groups, updateGroup, deleteGroup } = useGroups();
-  const { contacts } = useContacts();
+  const { groups, updateGroup, deleteGroup, addMembersToGroup } = useGroups();
+  const { contacts, refresh } = useContacts();
 
   const group = useMemo(() => {
     return groups.find((g) => g.id === route.params.groupId);
@@ -31,6 +32,8 @@ export default function GroupDetailScreen() {
   const [isEditing, setIsEditing] = useState(false);
   const [editName, setEditName] = useState(group?.name || "");
   const [showMemberPicker, setShowMemberPicker] = useState(false);
+  const [showPasteModal, setShowPasteModal] = useState(false);
+  const [pasteText, setPasteText] = useState("");
 
   const members = useMemo(() => {
     if (!group) return [];
@@ -50,6 +53,52 @@ export default function GroupDetailScreen() {
       ? group.memberIds.filter((id) => id !== contactId)
       : [...group.memberIds, contactId];
     updateGroup(group.id, { memberIds: newMemberIds });
+  };
+
+  const handlePasteSubmit = async () => {
+    if (!group || !pasteText.trim()) return;
+
+    // Split by newlines, commas, or semicolons
+    const rawNumbers = pasteText.split(/[\n,;]+/).map(n => n.trim()).filter(n => n.length >= 7);
+    
+    if (rawNumbers.length === 0) {
+      Alert.alert("Invalid Input", "Please enter valid phone numbers (at least 7 digits).");
+      return;
+    }
+
+    const normalizePhone = (phone: string) => phone.replace(/[^\d+]/g, "");
+    const normalizedNumbers = rawNumbers.map(normalizePhone);
+
+    // 1. Create new contacts for numbers that don't exist
+    const existingPhones = new Set(contacts.map(c => normalizePhone(c.phone)));
+    const newContactsToCreate = normalizedNumbers
+      .filter(phone => !existingPhones.has(phone))
+      .map(phone => ({
+        id: generateId(),
+        firstName: "Contact",
+        lastName: phone.slice(-4),
+        phone,
+        createdAt: new Date().toISOString(),
+      }));
+
+    let allContacts = [...contacts];
+    if (newContactsToCreate.length > 0) {
+      allContacts = [...allContacts, ...newContactsToCreate];
+      await saveContacts(allContacts);
+      await refresh();
+    }
+
+    // 2. Identify IDs of all contacts to add to group
+    const contactIdsToAdd = allContacts
+      .filter(c => normalizedNumbers.includes(normalizePhone(c.phone)))
+      .map(c => c.id);
+
+    // 3. Update group
+    await addMembersToGroup(group.id, contactIdsToAdd);
+    
+    setPasteText("");
+    setShowPasteModal(false);
+    Alert.alert("Success", `Added ${contactIdsToAdd.length} contacts to the group.`);
   };
 
   const handleDelete = () => {
@@ -120,14 +169,24 @@ export default function GroupDetailScreen() {
             <ThemedText type="small" style={[styles.sectionLabel, { color: theme.textSecondary }]}>
               MEMBERS
             </ThemedText>
-            <Pressable
-              onPress={() => setShowMemberPicker(!showMemberPicker)}
-              style={({ pressed }) => ({ opacity: pressed ? 0.6 : 1 })}
-            >
-              <ThemedText style={{ color: theme.primary }}>
-                {showMemberPicker ? "Done" : "Edit"}
-              </ThemedText>
-            </Pressable>
+            <View style={styles.headerActions}>
+              <Pressable
+                onPress={() => setShowPasteModal(true)}
+                style={({ pressed }) => ({ opacity: pressed ? 0.6 : 1, marginRight: Spacing.md })}
+              >
+                <ThemedText style={{ color: theme.primary }}>
+                  Paste
+                </ThemedText>
+              </Pressable>
+              <Pressable
+                onPress={() => setShowMemberPicker(!showMemberPicker)}
+                style={({ pressed }) => ({ opacity: pressed ? 0.6 : 1 })}
+              >
+                <ThemedText style={{ color: theme.primary }}>
+                  {showMemberPicker ? "Done" : "Edit"}
+                </ThemedText>
+              </Pressable>
+            </View>
           </View>
 
           {showMemberPicker ? (
@@ -198,6 +257,44 @@ export default function GroupDetailScreen() {
           <ThemedText style={{ color: theme.error }}>Delete Group</ThemedText>
         </Pressable>
       </ScrollView>
+
+      <Modal
+        visible={showPasteModal}
+        animationType="slide"
+        presentationStyle="pageSheet"
+        onRequestClose={() => setShowPasteModal(false)}
+      >
+        <View style={[styles.modalContainer, { backgroundColor: theme.backgroundRoot }]}>
+          <View style={styles.modalHeader}>
+            <Pressable onPress={() => setShowPasteModal(false)}>
+              <ThemedText style={{ color: theme.primary }}>Cancel</ThemedText>
+            </Pressable>
+            <ThemedText type="h4">Paste Group Members</ThemedText>
+            <Pressable onPress={handlePasteSubmit}>
+              <ThemedText style={{ color: theme.primary, fontWeight: "600" }}>Add</ThemedText>
+            </Pressable>
+          </View>
+          <View style={styles.modalContent}>
+            <ThemedText type="small" style={[styles.instructions, { color: theme.textSecondary }]}>
+              Paste phone numbers separated by commas, semicolons, or new lines. We'll automatically create contacts and add them to this group.
+            </ThemedText>
+            <TextInput
+              style={[styles.pasteInput, { 
+                backgroundColor: theme.backgroundDefault, 
+                color: theme.text,
+                borderColor: theme.separator,
+              }]}
+              placeholder="e.g., +1555123456, +1555789012"
+              placeholderTextColor={theme.textSecondary}
+              value={pasteText}
+              onChangeText={setPasteText}
+              multiline
+              numberOfLines={10}
+              textAlignVertical="top"
+            />
+          </View>
+        </View>
+      </Modal>
     </ThemedView>
   );
 }
@@ -249,6 +346,10 @@ const styles = StyleSheet.create({
     alignItems: "center",
     paddingHorizontal: Spacing.sm,
   },
+  headerActions: {
+    flexDirection: "row",
+    alignItems: "center",
+  },
   sectionLabel: {
     fontWeight: "500",
     letterSpacing: 0.5,
@@ -295,5 +396,31 @@ const styles = StyleSheet.create({
     justifyContent: "center",
     gap: Spacing.sm,
     paddingVertical: Spacing.lg,
+  },
+  modalContainer: {
+    flex: 1,
+  },
+  modalHeader: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    paddingHorizontal: Spacing.lg,
+    paddingVertical: Spacing.md,
+    borderBottomWidth: StyleSheet.hairlineWidth,
+    borderBottomColor: "#E0E0E0",
+  },
+  modalContent: {
+    flex: 1,
+    padding: Spacing.lg,
+  },
+  instructions: {
+    marginBottom: Spacing.md,
+  },
+  pasteInput: {
+    flex: 1,
+    padding: Spacing.md,
+    borderRadius: BorderRadius.xs,
+    fontSize: 16,
+    borderWidth: 1,
   },
 });

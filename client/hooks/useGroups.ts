@@ -38,6 +38,21 @@ export function useGroups() {
     [groups]
   );
 
+  const addMembersToGroup = useCallback(
+    async (groupId: string, newContactIds: string[]) => {
+      const updated = groups.map((g) => {
+        if (g.id === groupId) {
+          const combinedMemberIds = Array.from(new Set([...g.memberIds, ...newContactIds]));
+          return { ...g, memberIds: combinedMemberIds };
+        }
+        return g;
+      });
+      setGroups(updated);
+      await saveGroups(updated);
+    },
+    [groups]
+  );
+
   const updateGroup = useCallback(
     async (id: string, updates: Partial<Group>) => {
       const updated = groups.map((g) =>
