@@ -19,13 +19,16 @@ import { RootStackParamList } from "@/navigation/RootStackNavigator";
 import { useContacts } from "@/hooks/useContacts";
 import { useTemplates } from "@/hooks/useTemplates";
 import { useMessages } from "@/hooks/useMessages";
-import { Contact } from "@/types";
+import { Contact, Group } from "@/types";
+import { useGroups } from "@/hooks/useGroups";
 
 type RouteProps = RouteProp<RootStackParamList, "Compose">;
 
 const variables = [
   { key: "{first_name}", label: "First Name" },
   { key: "{last_name}", label: "Last Name" },
+  { key: "{HI}", label: "HI" },
+  { key: "[free_space]", label: "Free Space" },
 ];
 
 export default function ComposeScreen() {
@@ -34,12 +37,15 @@ export default function ComposeScreen() {
   const navigation = useNavigation();
   const route = useRoute<RouteProps>();
   const { contacts } = useContacts();
+  const { groups } = useGroups();
   const { templates } = useTemplates();
   const { sendMessage } = useMessages();
 
   const [selectedContacts, setSelectedContacts] = useState<Contact[]>([]);
+  const [selectedGroupIds, setSelectedGroupIds] = useState<string[]>([]);
   const [message, setMessage] = useState("");
   const [showRecipientPicker, setShowRecipientPicker] = useState(false);
+  const [pickerSegment, setPickerSegment] = useState<"contacts" | "groups">("contacts");
   const [isScheduled, setIsScheduled] = useState(false);
   const [scheduledDate, setScheduledDate] = useState(new Date());
   const [showDatePicker, setShowDatePicker] = useState(false);
@@ -58,12 +64,25 @@ export default function ComposeScreen() {
   const personalizeMessage = useCallback((contact: Contact, msg: string) => {
     return msg
       .replace(/{first_name}/g, contact.firstName)
-      .replace(/{last_name}/g, contact.lastName);
+      .replace(/{last_name}/g, contact.lastName)
+      .replace(/{HI}/g, "Hello")
+      .replace(/\[free_space\]/g, " ");
   }, []);
 
+  const allRecipients = useMemo(() => {
+    const contactSet = new Set(selectedContacts.map(c => c.id));
+    selectedGroupIds.forEach(groupId => {
+      const group = groups.find(g => g.id === groupId);
+      if (group) {
+        group.memberIds.forEach(memberId => contactSet.add(memberId));
+      }
+    });
+    return contacts.filter(c => contactSet.has(c.id));
+  }, [selectedContacts, selectedGroupIds, groups, contacts]);
+
   const previewContacts = useMemo(() => {
-    return selectedContacts.slice(0, 3);
-  }, [selectedContacts]);
+    return allRecipients.slice(0, 3);
+  }, [allRecipients]);
 
   const handleAddRecipient = () => {
     setShowRecipientPicker(true);
@@ -71,6 +90,10 @@ export default function ComposeScreen() {
 
   const handleRemoveRecipient = (contactId: string) => {
     setSelectedContacts((prev) => prev.filter((c) => c.id !== contactId));
+  };
+
+  const handleRemoveGroup = (groupId: string) => {
+    setSelectedGroupIds((prev) => prev.filter((id) => id !== groupId));
   };
 
   const handleToggleContact = (contact: Contact) => {
@@ -83,14 +106,23 @@ export default function ComposeScreen() {
     });
   };
 
+  const handleToggleGroup = (groupId: string) => {
+    setSelectedGroupIds((prev) => {
+      if (prev.includes(groupId)) {
+        return prev.filter((id) => id !== groupId);
+      }
+      return [...prev, groupId];
+    });
+  };
+
   const handleInsertVariable = (variable: string) => {
     setMessage((prev) => prev + variable);
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
   };
 
   const handleSend = async () => {
-    if (selectedContacts.length === 0) {
-      Alert.alert("No Recipients", "Please add at least one recipient.");
+    if (allRecipients.length === 0) {
+      Alert.alert("No Recipients", "Please add at least one recipient or group.");
       return;
     }
     if (!message.trim()) {
@@ -104,7 +136,7 @@ export default function ComposeScreen() {
     try {
       await sendMessage({
         content: message,
-        recipientIds: selectedContacts.map((c) => c.id),
+        recipientIds: allRecipients.map((c) => c.id),
         status: isScheduled ? "scheduled" : "sent",
         scheduledAt: isScheduled ? scheduledDate.toISOString() : undefined,
         sentAt: isScheduled ? undefined : new Date().toISOString(),
@@ -113,8 +145,8 @@ export default function ComposeScreen() {
       Alert.alert(
         isScheduled ? "Message Scheduled" : "Messages Sent",
         isScheduled
-          ? `Your message will be sent to ${selectedContacts.length} recipient(s) at the scheduled time.`
-          : `Successfully sent to ${selectedContacts.length} recipient(s).`,
+          ? `Your message will be sent to ${allRecipients.length} recipient(s) at the scheduled time.`
+          : `Successfully sent to ${allRecipients.length} recipient(s).`,
         [{ text: "OK", onPress: () => navigation.goBack() }]
       );
     } catch (error) {
@@ -125,7 +157,7 @@ export default function ComposeScreen() {
   };
 
   const handleCancel = () => {
-    if (message.trim() || selectedContacts.length > 0) {
+    if (message.trim() || allRecipients.length > 0) {
       Alert.alert(
         "Discard Message?",
         "You have unsaved changes. Are you sure you want to discard this message?",
@@ -148,7 +180,7 @@ export default function ComposeScreen() {
         >
           <ThemedText style={{ color: theme.primary }}>Cancel</ThemedText>
         </Pressable>
-        <ThemedText type="headline">Compose</ThemedText>
+        <ThemedText type="h4">Compose</ThemedText>
         <Pressable
           onPress={handleSend}
           disabled={sending}
@@ -171,6 +203,18 @@ export default function ComposeScreen() {
           <View style={[styles.recipientContainer, { backgroundColor: theme.backgroundDefault }]}>
             <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.chipScroll}>
               <View style={styles.chipContainer}>
+                {selectedGroupIds.map((groupId) => {
+                  const group = groups.find(g => g.id === groupId);
+                  if (!group) return null;
+                  return (
+                    <RecipientChip
+                      key={group.id}
+                      label={group.name}
+                      icon="folder"
+                      onRemove={() => handleRemoveGroup(group.id)}
+                    />
+                  );
+                })}
                 {selectedContacts.map((contact) => (
                   <RecipientChip
                     key={contact.id}
@@ -198,48 +242,94 @@ export default function ComposeScreen() {
         {showRecipientPicker ? (
           <View style={[styles.pickerContainer, { backgroundColor: theme.backgroundDefault }]}>
             <View style={styles.pickerHeader}>
-              <ThemedText type="headline">Select Recipients</ThemedText>
+              <View style={styles.pickerSegmentContainer}>
+                <Pressable 
+                  onPress={() => setPickerSegment("contacts")}
+                  style={[styles.pickerSegment, pickerSegment === "contacts" && { borderBottomColor: theme.primary, borderBottomWidth: 2 }]}
+                >
+                  <ThemedText style={pickerSegment === "contacts" ? { color: theme.primary, fontWeight: "600" } : { color: theme.textSecondary }}>Contacts</ThemedText>
+                </Pressable>
+                <Pressable 
+                  onPress={() => setPickerSegment("groups")}
+                  style={[styles.pickerSegment, pickerSegment === "groups" && { borderBottomColor: theme.primary, borderBottomWidth: 2 }]}
+                >
+                  <ThemedText style={pickerSegment === "groups" ? { color: theme.primary, fontWeight: "600" } : { color: theme.textSecondary }}>Groups</ThemedText>
+                </Pressable>
+              </View>
               <Pressable onPress={() => setShowRecipientPicker(false)}>
                 <ThemedText style={{ color: theme.primary }}>Done</ThemedText>
               </Pressable>
             </View>
             <ScrollView style={styles.pickerList} nestedScrollEnabled>
-              {contacts.map((contact) => {
-                const isSelected = selectedContacts.some((c) => c.id === contact.id);
-                return (
-                  <Pressable
-                    key={contact.id}
-                    onPress={() => handleToggleContact(contact)}
-                    style={({ pressed }) => [
-                      styles.pickerRow,
-                      { opacity: pressed ? 0.7 : 1 },
-                    ]}
-                  >
-                    <View style={styles.pickerRowContent}>
-                      <View style={[styles.contactAvatar, { backgroundColor: theme.primary }]}>
-                        <ThemedText style={{ color: "#FFFFFF", fontSize: 14 }}>
-                          {contact.firstName.charAt(0)}
-                        </ThemedText>
+              {pickerSegment === "contacts" ? (
+                contacts.map((contact) => {
+                  const isSelected = selectedContacts.some((c) => c.id === contact.id);
+                  return (
+                    <Pressable
+                      key={contact.id}
+                      onPress={() => handleToggleContact(contact)}
+                      style={({ pressed }) => [
+                        styles.pickerRow,
+                        { opacity: pressed ? 0.7 : 1 },
+                      ]}
+                    >
+                      <View style={styles.pickerRowContent}>
+                        <View style={[styles.contactAvatar, { backgroundColor: theme.primary }]}>
+                          <ThemedText style={{ color: "#FFFFFF", fontSize: 14 }}>
+                            {contact.firstName.charAt(0)}
+                          </ThemedText>
+                        </View>
+                        <View style={styles.contactInfo}>
+                          <ThemedText>{contact.firstName} {contact.lastName}</ThemedText>
+                          <ThemedText type="small" style={{ color: theme.textSecondary }}>
+                            {contact.phone}
+                          </ThemedText>
+                        </View>
                       </View>
-                      <View style={styles.contactInfo}>
-                        <ThemedText>{contact.firstName} {contact.lastName}</ThemedText>
-                        <ThemedText type="small" style={{ color: theme.textSecondary }}>
-                          {contact.phone}
-                        </ThemedText>
+                      <Feather
+                        name={isSelected ? "check-circle" : "circle"}
+                        size={22}
+                        color={isSelected ? theme.primary : theme.textSecondary}
+                      />
+                    </Pressable>
+                  );
+                })
+              ) : (
+                groups.map((group) => {
+                  const isSelected = selectedGroupIds.includes(group.id);
+                  return (
+                    <Pressable
+                      key={group.id}
+                      onPress={() => handleToggleGroup(group.id)}
+                      style={({ pressed }) => [
+                        styles.pickerRow,
+                        { opacity: pressed ? 0.7 : 1 },
+                      ]}
+                    >
+                      <View style={styles.pickerRowContent}>
+                        <View style={[styles.contactAvatar, { backgroundColor: theme.secondary }]}>
+                          <Feather name="folder" size={18} color="#FFFFFF" />
+                        </View>
+                        <View style={styles.contactInfo}>
+                          <ThemedText>{group.name}</ThemedText>
+                          <ThemedText type="small" style={{ color: theme.textSecondary }}>
+                            {group.memberIds.length} member(s)
+                          </ThemedText>
+                        </View>
                       </View>
-                    </View>
-                    <Feather
-                      name={isSelected ? "check-circle" : "circle"}
-                      size={22}
-                      color={isSelected ? theme.primary : theme.textSecondary}
-                    />
-                  </Pressable>
-                );
-              })}
-              {contacts.length === 0 ? (
+                      <Feather
+                        name={isSelected ? "check-circle" : "circle"}
+                        size={22}
+                        color={isSelected ? theme.primary : theme.textSecondary}
+                      />
+                    </Pressable>
+                  );
+                })
+              )}
+              {((pickerSegment === "contacts" && contacts.length === 0) || (pickerSegment === "groups" && groups.length === 0)) ? (
                 <View style={styles.emptyPicker}>
                   <ThemedText style={{ color: theme.textSecondary }}>
-                    No contacts available. Import contacts from the Contacts tab.
+                    No {pickerSegment} available.
                   </ThemedText>
                 </View>
               ) : null}
@@ -423,6 +513,14 @@ const styles = StyleSheet.create({
     alignItems: "center",
     padding: Spacing.md,
   },
+  pickerSegmentContainer: {
+    flexDirection: "row",
+    gap: Spacing.md,
+  },
+  pickerSegment: {
+    paddingVertical: Spacing.xs,
+    paddingHorizontal: Spacing.sm,
+  },
   pickerList: {
     maxHeight: 250,
   },
@@ -455,6 +553,7 @@ const styles = StyleSheet.create({
   },
   variableBar: {
     flexDirection: "row",
+    flexWrap: "wrap",
     gap: Spacing.sm,
   },
   messageInput: {

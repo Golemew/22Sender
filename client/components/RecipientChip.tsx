@@ -8,22 +8,28 @@ import { Spacing, BorderRadius } from "@/constants/theme";
 import { Contact } from "@/types";
 
 interface RecipientChipProps {
-  contact: Contact;
+  contact?: Contact;
+  label?: string;
+  icon?: keyof typeof Feather.glyphMap;
   onRemove: () => void;
 }
 
-export function RecipientChip({ contact, onRemove }: RecipientChipProps) {
+export function RecipientChip({ contact, label, icon, onRemove }: RecipientChipProps) {
   const { theme } = useTheme();
 
   return (
     <View style={[styles.chip, { backgroundColor: theme.chipBackground }]}>
-      <View style={[styles.avatar, { backgroundColor: theme.primary }]}>
-        <ThemedText style={styles.avatarText}>
-          {contact.firstName.charAt(0)}
-        </ThemedText>
-      </View>
-      <ThemedText type="small" style={styles.name}>
-        {contact.firstName}
+      {icon ? (
+        <Feather name={icon} size={14} color={theme.textSecondary} style={{ marginRight: 2 }} />
+      ) : (
+        <View style={[styles.avatar, { backgroundColor: theme.primary }]}>
+          <ThemedText style={styles.avatarText}>
+            {contact?.firstName.charAt(0)}
+          </ThemedText>
+        </View>
+      )}
+      <ThemedText type="small" style={styles.name} numberOfLines={1}>
+        {label || `${contact?.firstName} ${contact?.lastName}`}
       </ThemedText>
       <Pressable
         onPress={onRemove}

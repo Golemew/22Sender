@@ -17,6 +17,13 @@ import { Template } from "@/types";
 
 type NavigationProp = NativeStackNavigationProp<RootStackParamList>;
 
+const variables = [
+  { key: "{first_name}", label: "First Name" },
+  { key: "{last_name}", label: "Last Name" },
+  { key: "{HI}", label: "HI" },
+  { key: "[free_space]", label: "Free Space" },
+];
+
 export default function TemplatesScreen() {
   const insets = useSafeAreaInsets();
   const { theme } = useTheme();

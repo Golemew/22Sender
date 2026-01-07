@@ -107,25 +107,25 @@ export function TemplateCard({
       style={[styles.card, { backgroundColor: theme.backgroundDefault }, animatedStyle]}
     >
       <View style={styles.header}>
-        <ThemedText type="headline" style={styles.name}>
+        <ThemedText type="h4" numberOfLines={1} style={styles.templateName}>
           {template.name}
         </ThemedText>
         <View style={styles.actions}>
           <Pressable
+            onPress={onDuplicate}
+            style={({ pressed }) => ({ opacity: pressed ? 0.6 : 1, padding: 4 })}
+          >
+            <Feather name="copy" size={16} color={theme.primary} />
+          </Pressable>
+          <Pressable
             onPress={onEdit}
-            style={({ pressed }) => [styles.actionButton, { opacity: pressed ? 0.6 : 1 }]}
+            style={({ pressed }) => ({ opacity: pressed ? 0.6 : 1, padding: 4 })}
           >
             <Feather name="edit-2" size={16} color={theme.primary} />
           </Pressable>
           <Pressable
-            onPress={onDuplicate}
-            style={({ pressed }) => [styles.actionButton, { opacity: pressed ? 0.6 : 1 }]}
-          >
-            <Feather name="copy" size={16} color={theme.textSecondary} />
-          </Pressable>
-          <Pressable
             onPress={onDelete}
-            style={({ pressed }) => [styles.actionButton, { opacity: pressed ? 0.6 : 1 }]}
+            style={({ pressed }) => ({ opacity: pressed ? 0.6 : 1, padding: 4 })}
           >
             <Feather name="trash-2" size={16} color={theme.error} />
           </Pressable>
@@ -141,7 +141,7 @@ export function TemplateCard({
               key={v}
               style={[styles.variablePill, { backgroundColor: theme.chipBackground }]}
             >
-              <ThemedText type="caption" style={{ color: theme.primary }}>
+              <ThemedText type="small" style={{ color: theme.primary }}>
                 {v}
               </ThemedText>
             </View>
