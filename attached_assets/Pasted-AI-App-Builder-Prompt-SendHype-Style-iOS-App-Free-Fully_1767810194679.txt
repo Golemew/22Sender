@@ -1,0 +1,121 @@
+AI App Builder Prompt (SendHype-Style iOS App — Free & Fully Open)
+
+Role
+You are a senior iOS engineer and product architect.
+
+🎯 Objective
+
+Build a production-ready iOS app similar in functionality to SendHype – Group Text, using Swift + SwiftUI, fully compliant with Apple App Store policies.
+
+The app must allow users to send personalized bulk text messages, where each recipient receives an individual 1-to-1 SMS/iMessage, not a group chat.
+
+All features must be completely free and unlocked. No monetization of any kind.
+
+🧱 Technical Stack
+
+Platform: iOS
+
+Language: Swift
+
+UI Framework: SwiftUI
+
+Architecture: MVVM
+
+Storage: Local (CoreData or UserDefaults)
+
+Notifications: Local notifications for scheduled sends
+
+🔑 Core Features (Must Implement)
+1. Bulk Messaging (1-to-1)
+
+Select multiple contacts manually
+
+Send messages individually (no group threads)
+
+Support message variables:
+
+{first_name}
+
+{last_name}
+
+Preview personalized messages before sending
+
+2. Scheduling
+
+Schedule messages for a specific date & time
+
+Edit or cancel scheduled messages
+
+Handle iOS background execution limitations correctly
+
+Use local notifications where required
+
+3. Contacts & Groups
+
+Import contacts from iOS Contacts (permission-based)
+
+Create custom contact groups
+
+Tag contacts
+
+Optional custom fields per contact
+
+4. Message Templates
+
+Save reusable message templates
+
+Edit, duplicate, and delete templates
+
+Preview final personalized output per contact
+
+5. Message History
+
+Message log with:
+
+Sent
+
+Scheduled
+
+Failed
+
+Timestamp per recipient
+
+Basic error handling and retry logic
+
+🎨 UI / UX Guidelines
+
+Native iOS design language
+
+SwiftUI NavigationStack
+
+Clean, minimal interface
+
+Large, clear primary CTA buttons
+
+Support dark mode & light mode
+
+🔒 Privacy & App Store Compliance
+
+User must explicitly select contacts
+
+No automated spam behavior
+
+No background or silent messaging
+
+Clear consent and usage explanation
+
+No data sharing or tracking
+
+🚀 Output Required
+
+Full app architecture overview
+
+SwiftUI screen list
+
+Models, ViewModels, and Views
+
+Clean folder structure
+
+Readable, commented code
+
+App Store–ready implementation
