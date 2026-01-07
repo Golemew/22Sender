@@ -1,8 +1,51 @@
 import { useState, useEffect, useCallback } from "react";
 import * as Contacts from "expo-contacts";
+import * as DocumentPicker from "expo-document-picker";
+import * as FileSystem from "expo-file-system";
 import { Platform, Alert, Linking } from "react-native";
 import { Contact } from "@/types";
 import { getContacts, saveContacts, generateId } from "@/lib/storage";
+
+function normalizePhone(phone: string): string {
+  return phone.replace(/[^\d+]/g, "");
+}
+
+function parsePhoneNumbers(text: string): string[] {
+  const lines = text.split(/[\n,;]+/).map((line) => line.trim()).filter(Boolean);
+  return lines.map(normalizePhone).filter((p) => p.length >= 7);
+}
+
+function parseCSV(content: string): { firstName: string; lastName: string; phone: string; email?: string }[] {
+  const lines = content.split(/\r?\n/).filter((line) => line.trim());
+  if (lines.length < 2) return [];
+  
+  const headerLine = lines[0].toLowerCase();
+  const headers = headerLine.split(",").map((h) => h.trim());
+  
+  const firstNameIndex = headers.findIndex((h) => h.includes("first"));
+  const lastNameIndex = headers.findIndex((h) => h.includes("last"));
+  const phoneIndex = headers.findIndex((h) => h.includes("phone") || h.includes("mobile") || h.includes("tel"));
+  const emailIndex = headers.findIndex((h) => h.includes("email") || h.includes("mail"));
+  
+  if (phoneIndex === -1) return [];
+  
+  const results: { firstName: string; lastName: string; phone: string; email?: string }[] = [];
+  
+  for (let i = 1; i < lines.length; i++) {
+    const values = lines[i].split(",").map((v) => v.trim().replace(/^["']|["']$/g, ""));
+    const phone = normalizePhone(values[phoneIndex] || "");
+    if (phone.length >= 7) {
+      results.push({
+        firstName: values[firstNameIndex] || "Contact",
+        lastName: values[lastNameIndex] || "",
+        phone,
+        email: values[emailIndex] || undefined,
+      });
+    }
+  }
+  
+  return results;
+}
 
 export function useContacts() {
   const [contacts, setContacts] = useState<Contact[]>([]);
@@ -147,6 +190,91 @@ export function useContacts() {
     [contacts]
   );
 
+  const bulkAddFromText = useCallback(
+    async (text: string) => {
+      const phones = parsePhoneNumbers(text);
+      if (phones.length === 0) {
+        Alert.alert("No Valid Numbers", "No valid phone numbers found in the pasted text.");
+        return 0;
+      }
+
+      const existingPhones = new Set(contacts.map((c) => normalizePhone(c.phone)));
+      const newContacts: Contact[] = phones
+        .filter((phone) => !existingPhones.has(phone))
+        .map((phone) => ({
+          id: generateId(),
+          firstName: "Contact",
+          lastName: phone.slice(-4),
+          phone,
+          createdAt: new Date().toISOString(),
+        }));
+
+      if (newContacts.length === 0) {
+        Alert.alert("No New Contacts", "All phone numbers already exist in your contacts.");
+        return 0;
+      }
+
+      const updated = [...contacts, ...newContacts];
+      setContacts(updated);
+      await saveContacts(updated);
+      Alert.alert("Contacts Added", `Successfully added ${newContacts.length} new contact(s).`);
+      return newContacts.length;
+    },
+    [contacts]
+  );
+
+  const importFromCSV = useCallback(async () => {
+    try {
+      const result = await DocumentPicker.getDocumentAsync({
+        type: ["text/csv", "text/comma-separated-values", "application/vnd.ms-excel", "*/*"],
+        copyToCacheDirectory: true,
+      });
+
+      if (result.canceled || !result.assets?.[0]) {
+        return 0;
+      }
+
+      const file = result.assets[0];
+      const content = await FileSystem.readAsStringAsync(file.uri);
+      const parsed = parseCSV(content);
+
+      if (parsed.length === 0) {
+        Alert.alert(
+          "Invalid Format",
+          "Could not parse contacts from the file. Please ensure your CSV has headers including 'phone' (or 'mobile' or 'tel') column."
+        );
+        return 0;
+      }
+
+      const existingPhones = new Set(contacts.map((c) => normalizePhone(c.phone)));
+      const newContacts: Contact[] = parsed
+        .filter((p) => !existingPhones.has(p.phone))
+        .map((p) => ({
+          id: generateId(),
+          firstName: p.firstName,
+          lastName: p.lastName,
+          phone: p.phone,
+          email: p.email,
+          createdAt: new Date().toISOString(),
+        }));
+
+      if (newContacts.length === 0) {
+        Alert.alert("No New Contacts", "All contacts from the file already exist.");
+        return 0;
+      }
+
+      const updated = [...contacts, ...newContacts];
+      setContacts(updated);
+      await saveContacts(updated);
+      Alert.alert("Import Complete", `Successfully imported ${newContacts.length} new contact(s) from ${parsed.length} total.`);
+      return newContacts.length;
+    } catch (error) {
+      console.error("Error importing CSV:", error);
+      Alert.alert("Import Failed", "Failed to import contacts from file. Please try again.");
+      return 0;
+    }
+  }, [contacts]);
+
   return {
     contacts,
     loading,
@@ -156,5 +284,7 @@ export function useContacts() {
     addContact,
     updateContact,
     deleteContact,
+    bulkAddFromText,
+    importFromCSV,
   };
 }

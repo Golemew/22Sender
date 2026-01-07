@@ -1,9 +1,10 @@
 import React, { useState, useCallback, useMemo } from "react";
-import { View, FlatList, StyleSheet, Pressable, TextInput, Platform, SectionList, RefreshControl } from "react-native";
+import { View, FlatList, StyleSheet, Pressable, TextInput, Platform, SectionList, RefreshControl, Modal, Alert, ActionSheetIOS } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Feather } from "@expo/vector-icons";
 import { useNavigation } from "@react-navigation/native";
 import { NativeStackNavigationProp } from "@react-navigation/native-stack";
+import * as WebBrowser from "expo-web-browser";
 
 import { ThemedText } from "@/components/ThemedText";
 import { ThemedView } from "@/components/ThemedView";
@@ -17,6 +18,7 @@ import { RootStackParamList } from "@/navigation/RootStackNavigator";
 import { useContacts } from "@/hooks/useContacts";
 import { useGroups } from "@/hooks/useGroups";
 import { Contact, Group } from "@/types";
+import { getApiUrl } from "@/lib/query-client";
 
 type NavigationProp = NativeStackNavigationProp<RootStackParamList>;
 
@@ -28,7 +30,9 @@ export default function ContactsScreen() {
   const navigation = useNavigation<NavigationProp>();
   const [selectedSegment, setSelectedSegment] = useState(0);
   const [searchQuery, setSearchQuery] = useState("");
-  const { contacts, refreshing, refresh, importContacts } = useContacts();
+  const [showPasteModal, setShowPasteModal] = useState(false);
+  const [pasteText, setPasteText] = useState("");
+  const { contacts, refreshing, refresh, importContacts, bulkAddFromText, importFromCSV } = useContacts();
   const { groups, addGroup, refreshing: groupsRefreshing, refresh: refreshGroups } = useGroups();
 
   const filteredContacts = useMemo(() => {
@@ -67,11 +71,65 @@ export default function ContactsScreen() {
     navigation.navigate("GroupDetail", { groupId: group.id });
   }, [navigation]);
 
+  const handleDownloadTemplate = async () => {
+    try {
+      const url = new URL("/api/templates/contacts-template.csv", getApiUrl()).toString();
+      await WebBrowser.openBrowserAsync(url);
+    } catch (error) {
+      Alert.alert("Error", "Failed to download template.");
+    }
+  };
+
+  const showImportOptions = () => {
+    if (Platform.OS === "ios") {
+      ActionSheetIOS.showActionSheetWithOptions(
+        {
+          options: [
+            "Cancel",
+            "Import from Device",
+            "Paste Phone Numbers",
+            "Import CSV File",
+            "Download CSV Template",
+          ],
+          cancelButtonIndex: 0,
+          title: "Import Contacts",
+          message: "Choose how you want to add contacts",
+        },
+        (buttonIndex) => {
+          if (buttonIndex === 1) importContacts();
+          else if (buttonIndex === 2) setShowPasteModal(true);
+          else if (buttonIndex === 3) importFromCSV();
+          else if (buttonIndex === 4) handleDownloadTemplate();
+        }
+      );
+    } else {
+      Alert.alert(
+        "Import Contacts",
+        "Choose how you want to add contacts",
+        [
+          { text: "Cancel", style: "cancel" },
+          { text: "Import from Device", onPress: importContacts },
+          { text: "Paste Phone Numbers", onPress: () => setShowPasteModal(true) },
+          { text: "Import CSV File", onPress: importFromCSV },
+          { text: "Download CSV Template", onPress: handleDownloadTemplate },
+        ]
+      );
+    }
+  };
+
   const handleAddPress = () => {
     if (selectedSegment === 0) {
-      importContacts();
+      showImportOptions();
     } else {
       addGroup({ name: `Group ${groups.length + 1}`, memberIds: [] });
+    }
+  };
+
+  const handlePasteSubmit = async () => {
+    if (pasteText.trim()) {
+      await bulkAddFromText(pasteText);
+      setPasteText("");
+      setShowPasteModal(false);
     }
   };
 
@@ -95,9 +153,9 @@ export default function ContactsScreen() {
     <EmptyState
       icon="users"
       title="No contacts yet"
-      description="Import contacts from your device to get started"
+      description="Import contacts from your device, paste phone numbers, or import a CSV file"
       actionLabel="Import Contacts"
-      onAction={importContacts}
+      onAction={showImportOptions}
     />
   );
 
@@ -194,6 +252,44 @@ export default function ContactsScreen() {
           showsVerticalScrollIndicator={false}
         />
       )}
+
+      <Modal
+        visible={showPasteModal}
+        animationType="slide"
+        presentationStyle="pageSheet"
+        onRequestClose={() => setShowPasteModal(false)}
+      >
+        <View style={[styles.modalContainer, { backgroundColor: theme.backgroundRoot }]}>
+          <View style={styles.modalHeader}>
+            <Pressable onPress={() => setShowPasteModal(false)}>
+              <ThemedText style={{ color: theme.primary }}>Cancel</ThemedText>
+            </Pressable>
+            <ThemedText type="h4">Paste Phone Numbers</ThemedText>
+            <Pressable onPress={handlePasteSubmit}>
+              <ThemedText style={{ color: theme.primary, fontWeight: "600" }}>Add</ThemedText>
+            </Pressable>
+          </View>
+          <View style={styles.modalContent}>
+            <ThemedText type="small" style={[styles.instructions, { color: theme.textSecondary }]}>
+              Paste phone numbers separated by commas, semicolons, or new lines. Each number should be at least 7 digits.
+            </ThemedText>
+            <TextInput
+              style={[styles.pasteInput, { 
+                backgroundColor: theme.backgroundDefault, 
+                color: theme.text,
+                borderColor: theme.separator,
+              }]}
+              placeholder="e.g., +1555123456, +1555789012"
+              placeholderTextColor={theme.textSecondary}
+              value={pasteText}
+              onChangeText={setPasteText}
+              multiline
+              numberOfLines={10}
+              textAlignVertical="top"
+            />
+          </View>
+        </View>
+      </Modal>
     </ThemedView>
   );
 }
@@ -251,5 +347,31 @@ const styles = StyleSheet.create({
   sectionHeader: {
     paddingVertical: Spacing.xs,
     paddingHorizontal: Spacing.sm,
+  },
+  modalContainer: {
+    flex: 1,
+  },
+  modalHeader: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    paddingHorizontal: Spacing.lg,
+    paddingVertical: Spacing.md,
+    borderBottomWidth: StyleSheet.hairlineWidth,
+    borderBottomColor: "#E0E0E0",
+  },
+  modalContent: {
+    flex: 1,
+    padding: Spacing.lg,
+  },
+  instructions: {
+    marginBottom: Spacing.md,
+  },
+  pasteInput: {
+    flex: 1,
+    padding: Spacing.md,
+    borderRadius: BorderRadius.xs,
+    fontSize: 16,
+    borderWidth: 1,
   },
 });
