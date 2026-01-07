@@ -5,26 +5,42 @@ const tintColorDark = "#0A84FF";
 
 export const Colors = {
   light: {
-    text: "#11181C",
+    text: "#000000",
+    textSecondary: "#8E8E93",
     buttonText: "#FFFFFF",
-    tabIconDefault: "#687076",
+    tabIconDefault: "#8E8E93",
     tabIconSelected: tintColorLight,
     link: "#007AFF",
-    backgroundRoot: "#FFFFFF", // Elevation 0
-    backgroundDefault: "#F2F2F2", // Elevation 1
-    backgroundSecondary: "#E6E6E6", // Elevation 2
-    backgroundTertiary: "#D9D9D9", // Elevation 3
+    primary: "#007AFF",
+    secondary: "#AF52DE",
+    success: "#34C759",
+    warning: "#FF9500",
+    error: "#FF3B30",
+    backgroundRoot: "#FFFFFF",
+    backgroundDefault: "#F2F2F7",
+    backgroundSecondary: "#E5E5EA",
+    backgroundTertiary: "#D1D1D6",
+    separator: "#C6C6C8",
+    chipBackground: "#E5E5EA",
   },
   dark: {
-    text: "#ECEDEE",
+    text: "#FFFFFF",
+    textSecondary: "#8E8E93",
     buttonText: "#FFFFFF",
-    tabIconDefault: "#9BA1A6",
+    tabIconDefault: "#8E8E93",
     tabIconSelected: tintColorDark,
     link: "#0A84FF",
-    backgroundRoot: "#1F2123", // Elevation 0
-    backgroundDefault: "#2A2C2E", // Elevation 1
-    backgroundSecondary: "#353739", // Elevation 2
-    backgroundTertiary: "#404244", // Elevation 3
+    primary: "#0A84FF",
+    secondary: "#BF5AF2",
+    success: "#30D158",
+    warning: "#FF9F0A",
+    error: "#FF453A",
+    backgroundRoot: "#000000",
+    backgroundDefault: "#1C1C1E",
+    backgroundSecondary: "#2C2C2E",
+    backgroundTertiary: "#3A3A3C",
+    separator: "#38383A",
+    chipBackground: "#2C2C2E",
   },
 };
 
@@ -40,6 +56,7 @@ export const Spacing = {
   "5xl": 48,
   inputHeight: 48,
   buttonHeight: 52,
+  fabSize: 56,
 };
 
 export const BorderRadius = {
@@ -54,52 +71,69 @@ export const BorderRadius = {
 };
 
 export const Typography = {
+  largeTitle: {
+    fontSize: 34,
+    fontWeight: "700" as const,
+  },
+  title1: {
+    fontSize: 28,
+    fontWeight: "400" as const,
+  },
+  title2: {
+    fontSize: 22,
+    fontWeight: "400" as const,
+  },
+  headline: {
+    fontSize: 17,
+    fontWeight: "600" as const,
+  },
   h1: {
     fontSize: 32,
-    lineHeight: 40,
     fontWeight: "700" as const,
   },
   h2: {
     fontSize: 28,
-    lineHeight: 36,
     fontWeight: "700" as const,
   },
   h3: {
     fontSize: 24,
-    lineHeight: 32,
     fontWeight: "600" as const,
   },
   h4: {
     fontSize: 20,
-    lineHeight: 28,
     fontWeight: "600" as const,
   },
   body: {
+    fontSize: 17,
+    fontWeight: "400" as const,
+  },
+  callout: {
     fontSize: 16,
-    lineHeight: 24,
     fontWeight: "400" as const,
   },
   small: {
     fontSize: 14,
-    lineHeight: 20,
+    fontWeight: "400" as const,
+  },
+  footnote: {
+    fontSize: 13,
+    fontWeight: "400" as const,
+  },
+  caption: {
+    fontSize: 12,
     fontWeight: "400" as const,
   },
   link: {
     fontSize: 16,
-    lineHeight: 24,
     fontWeight: "400" as const,
   },
 };
 
 export const Fonts = Platform.select({
   ios: {
-    /** iOS `UIFontDescriptorSystemDesignDefault` */
     sans: "system-ui",
-    /** iOS `UIFontDescriptorSystemDesignSerif` */
     serif: "ui-serif",
-    /** iOS `UIFontDescriptorSystemDesignRounded` */
     rounded: "ui-rounded",
-    /** iOS `UIFontDescriptorSystemDesignMonospaced` */
     mono: "ui-monospace",
   },
   default: {
