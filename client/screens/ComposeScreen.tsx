@@ -43,8 +43,20 @@ export default function ComposeScreen() {
   const [selectedContacts, setSelectedContacts] = useState<Contact[]>([]);
   const [selectedGroupIds, setSelectedGroupIds] = useState<string[]>([]);
   const [customVariables, setCustomVariables] = useState<Variable[]>([]);
-  const [message, setMessage] = useState("");
+  const [messages, setMessages] = useState<string[]>([""]);
   const [messageCount, setMessageCount] = useState(1);
+
+  useEffect(() => {
+    if (messages.length !== messageCount) {
+      if (messages.length < messageCount) {
+        setMessages([...messages, ...Array(messageCount - messages.length).fill("")]);
+      } else {
+        setMessages(messages.slice(0, messageCount));
+      }
+    }
+  }, [messageCount]);
+
+  const [activeMessageIndex, setActiveMessageIndex] = useState(0);
 
   useEffect(() => {
     loadCustomVariables();
@@ -72,10 +84,14 @@ export default function ComposeScreen() {
     if (route.params?.templateId) {
       const template = templates.find((t) => t.id === route.params?.templateId);
       if (template) {
-        setMessage(template.content);
+        setMessages(prev => {
+          const newMsgs = [...prev];
+          newMsgs[activeMessageIndex] = template.content;
+          return newMsgs;
+        });
       }
     }
-  }, [route.params?.templateId, templates]);
+  }, [route.params?.templateId, templates, activeMessageIndex]);
 
   const personalizeMessage = useCallback((contact: Contact, msg: string, variablesList: Variable[]) => {
     let personalized = msg
@@ -149,7 +165,11 @@ export default function ComposeScreen() {
   };
 
   const handleInsertVariable = (variable: string) => {
-    setMessage((prev) => prev + variable);
+    setMessages((prev) => {
+      const newMsgs = [...prev];
+      newMsgs[activeMessageIndex] = (newMsgs[activeMessageIndex] || "") + variable;
+      return newMsgs;
+    });
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
   };
 
@@ -173,8 +193,10 @@ export default function ComposeScreen() {
       Alert.alert("No Recipients", "Please add at least one recipient or group.");
       return;
     }
-    if (!message.trim()) {
-      Alert.alert("No Message", "Please enter a message.");
+    
+    const hasEmptyMessage = messages.some(m => !m.trim());
+    if (hasEmptyMessage) {
+      Alert.alert("Incomplete Messages", "Please ensure all messages have content.");
       return;
     }
 
@@ -182,14 +204,14 @@ export default function ComposeScreen() {
       setSending(true);
       try {
         await sendMessage({
-          content: message,
+          content: messages.join("\n---\n"),
           recipientIds: allRecipients.map((c) => c.id),
           status: "scheduled",
           scheduledAt: scheduledDate.toISOString(),
         });
-        Alert.alert("Success", "Message scheduled successfully.", [{ text: "OK", onPress: () => navigation.goBack() }]);
+        Alert.alert("Success", "Messages scheduled successfully.", [{ text: "OK", onPress: () => navigation.goBack() }]);
       } catch (error) {
-        Alert.alert("Error", "Failed to schedule message.");
+        Alert.alert("Error", "Failed to schedule messages.");
       } finally {
         setSending(false);
       }
@@ -201,20 +223,28 @@ export default function ComposeScreen() {
     setSendingIndex(0);
     setSending(true);
     
-    // Open first recipient
-    const firstPersonalized = personalizeMessage(allRecipients[0], message, customVariables);
-    await openSMSApp(allRecipients[0], firstPersonalized);
+    // Open first recipient with first message
+    const firstContact = allRecipients[0];
+    const firstPersonalized = personalizeMessage(firstContact, messages[0], customVariables);
+    await openSMSApp(firstContact, firstPersonalized);
   };
 
   const handleNextRecipient = async () => {
     if (sendingIndex === null) return;
     
     const nextIndex = sendingIndex + 1;
-    if (nextIndex < recipientList.length * messageCount) {
+    const totalSteps = recipientList.length * messageCount;
+
+    if (nextIndex < totalSteps) {
       setSendingIndex(nextIndex);
+      
       const recipientIdx = Math.floor(nextIndex / messageCount);
+      const messageIdx = nextIndex % messageCount;
+      
       const contact = recipientList[recipientIdx];
-      const personalized = personalizeMessage(contact, message, customVariables);
+      const messageToPersonalize = messages[messageIdx];
+      
+      const personalized = personalizeMessage(contact, messageToPersonalize, customVariables);
       await openSMSApp(contact, personalized);
     } else {
       // Finished all recipients
@@ -222,7 +252,7 @@ export default function ComposeScreen() {
       
       // Save to history
       await sendMessage({
-        content: message,
+        content: messages.join("\n---\n"),
         recipientIds: recipientList.map((c) => c.id),
         status: "sent",
         sentAt: new Date().toISOString(),
@@ -255,7 +285,8 @@ export default function ComposeScreen() {
       return;
     }
 
-    if (message.trim() || allRecipients.length > 0) {
+    const hasContent = messages.some(m => m.trim().length > 0) || allRecipients.length > 0;
+    if (hasContent) {
       Alert.alert(
         "Discard Message?",
         "You have unsaved changes. Are you sure you want to discard this message?",
@@ -477,8 +508,25 @@ export default function ComposeScreen() {
 
         <View style={styles.section}>
           <ThemedText type="small" style={[styles.sectionLabel, { color: theme.textSecondary }]}>
-            MESSAGE
+            MESSAGES
           </ThemedText>
+          <View style={styles.messageTabs}>
+            {messages.map((_, index) => (
+              <Pressable
+                key={index}
+                onPress={() => setActiveMessageIndex(index)}
+                style={[
+                  styles.messageTab,
+                  { backgroundColor: theme.backgroundDefault },
+                  activeMessageIndex === index && { borderColor: theme.primary, borderWidth: 2 }
+                ]}
+              >
+                <ThemedText style={activeMessageIndex === index ? { color: theme.primary, fontWeight: '600' } : { color: theme.textSecondary }}>
+                  Msg {index + 1}
+                </ThemedText>
+              </Pressable>
+            ))}
+          </View>
           <View style={styles.variableBar}>
             {variables.map((v) => (
               <VariableButton
@@ -503,32 +551,37 @@ export default function ComposeScreen() {
               { backgroundColor: theme.backgroundDefault, color: theme.text },
             ]}
             multiline
-            placeholder="Type your message here..."
+            placeholder={`Type message ${activeMessageIndex + 1} here...`}
             placeholderTextColor={theme.textSecondary}
-            value={message}
-            onChangeText={setMessage}
+            value={messages[activeMessageIndex]}
+            onChangeText={(text) => {
+              setMessages(prev => {
+                const newMsgs = [...prev];
+                newMsgs[activeMessageIndex] = text;
+                return newMsgs;
+              });
+            }}
             textAlignVertical="top"
             editable={sendingIndex === null}
           />
         </View>
 
-        {allRecipients.length > 0 && message.trim() && sendingIndex === null ? (
+        {allRecipients.length > 0 && messages.some(m => m.trim()) && sendingIndex === null ? (
           <View style={styles.section}>
             <ThemedText type="small" style={[styles.sectionLabel, { color: theme.textSecondary }]}>
-              PREVIEW
+              PREVIEW (RECIPIENT 1)
             </ThemedText>
-            {previewContacts.map((contact) => (
-              <PreviewCard
-                key={contact.id}
-                contact={contact}
-                message={personalizeMessage(contact, message, customVariables)}
-              />
-            ))}
-            {allRecipients.length > 3 ? (
-              <ThemedText type="small" style={{ color: theme.textSecondary, textAlign: "center" }}>
-                +{allRecipients.length - 3} more recipient(s)
-              </ThemedText>
-            ) : null}
+            {messages.map((msg, index) => msg.trim() ? (
+              <View key={index} style={{ marginBottom: Spacing.sm }}>
+                <ThemedText type="small" style={{ color: theme.textSecondary, marginBottom: 4 }}>
+                  Message {index + 1}
+                </ThemedText>
+                <PreviewCard
+                  contact={allRecipients[0]}
+                  message={personalizeMessage(allRecipients[0], msg, customVariables)}
+                />
+              </View>
+            ) : null)}
           </View>
         ) : null}
 
