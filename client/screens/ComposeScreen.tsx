@@ -44,6 +44,7 @@ export default function ComposeScreen() {
   const [selectedGroupIds, setSelectedGroupIds] = useState<string[]>([]);
   const [customVariables, setCustomVariables] = useState<Variable[]>([]);
   const [message, setMessage] = useState("");
+  const [messageCount, setMessageCount] = useState(1);
 
   useEffect(() => {
     loadCustomVariables();
@@ -152,9 +153,8 @@ export default function ComposeScreen() {
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
   };
 
-  const openSMSApp = async (contact: Contact, msg: string) => {
-    const personalized = personalizeMessage(contact, msg, customVariables);
-    const url = `sms:${contact.phone}${Platform.OS === 'ios' ? '&' : '?'}body=${encodeURIComponent(personalized)}`;
+  const openSMSApp = async (contact: Contact, personalizedMsg: string) => {
+    const url = `sms:${contact.phone}${Platform.OS === 'ios' ? '&' : '?'}body=${encodeURIComponent(personalizedMsg)}`;
     
     try {
       const supported = await Linking.canOpenURL(url);
@@ -202,16 +202,20 @@ export default function ComposeScreen() {
     setSending(true);
     
     // Open first recipient
-    await openSMSApp(allRecipients[0], message);
+    const firstPersonalized = personalizeMessage(allRecipients[0], message, customVariables);
+    await openSMSApp(allRecipients[0], firstPersonalized);
   };
 
   const handleNextRecipient = async () => {
     if (sendingIndex === null) return;
     
     const nextIndex = sendingIndex + 1;
-    if (nextIndex < recipientList.length) {
+    if (nextIndex < recipientList.length * messageCount) {
       setSendingIndex(nextIndex);
-      await openSMSApp(recipientList[nextIndex], message);
+      const recipientIdx = Math.floor(nextIndex / messageCount);
+      const contact = recipientList[recipientIdx];
+      const personalized = personalizeMessage(contact, message, customVariables);
+      await openSMSApp(contact, personalized);
     } else {
       // Finished all recipients
       Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
@@ -293,16 +297,16 @@ export default function ComposeScreen() {
         {sendingIndex !== null && (
           <View style={[styles.sendingStatus, { backgroundColor: theme.primary + '20', borderColor: theme.primary }]}>
             <ThemedText style={{ color: theme.primary, fontWeight: '600' }}>
-              Sending to {sendingIndex + 1} of {recipientList.length}
+              Sending message {sendingIndex + 1} of {recipientList.length * messageCount}
             </ThemedText>
             <ThemedText type="small" style={{ color: theme.textSecondary }}>
-              Tap 'Next' after sending the current message to proceed.
+              Recipient {Math.floor(sendingIndex / messageCount) + 1} of {recipientList.length} (Msg { (sendingIndex % messageCount) + 1 }/{messageCount})
             </ThemedText>
             <Button 
               onPress={handleNextRecipient}
               style={{ marginTop: Spacing.sm }}
             >
-              Next Recipient
+              Next
             </Button>
           </View>
         )}
@@ -441,6 +445,35 @@ export default function ComposeScreen() {
             </ScrollView>
           </View>
         ) : null}
+
+        <View style={styles.section}>
+          <ThemedText type="small" style={[styles.sectionLabel, { color: theme.textSecondary }]}>
+            MESSAGE OPTIONS
+          </ThemedText>
+          <View style={[styles.optionRow, { backgroundColor: theme.backgroundDefault }]}>
+            <View style={{ flex: 1 }}>
+              <ThemedText>Messages per recipient</ThemedText>
+              <ThemedText type="small" style={{ color: theme.textSecondary }}>
+                Send multiple personalized versions to each person
+              </ThemedText>
+            </View>
+            <View style={styles.counterContainer}>
+              <Pressable 
+                onPress={() => setMessageCount(Math.max(1, messageCount - 1))}
+                style={({ pressed }) => [styles.counterButton, { opacity: pressed ? 0.6 : 1 }]}
+              >
+                <Feather name="minus" size={20} color={theme.primary} />
+              </Pressable>
+              <ThemedText style={styles.counterText}>{messageCount}</ThemedText>
+              <Pressable 
+                onPress={() => setMessageCount(Math.min(10, messageCount + 1))}
+                style={({ pressed }) => [styles.counterButton, { opacity: pressed ? 0.6 : 1 }]}
+              >
+                <Feather name="plus" size={20} color={theme.primary} />
+              </Pressable>
+            </View>
+          </View>
+        </View>
 
         <View style={styles.section}>
           <ThemedText type="small" style={[styles.sectionLabel, { color: theme.textSecondary }]}>
