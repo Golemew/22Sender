@@ -19,8 +19,9 @@ import { RootStackParamList } from "@/navigation/RootStackNavigator";
 import { useContacts } from "@/hooks/useContacts";
 import { useTemplates } from "@/hooks/useTemplates";
 import { useMessages } from "@/hooks/useMessages";
-import { Contact, Group } from "@/types";
+import { Contact, Group, Variable } from "@/types";
 import { useGroups } from "@/hooks/useGroups";
+import AsyncStorage from "@react-native-async-storage/async-storage";
 
 type RouteProps = RouteProp<RootStackParamList, "Compose">;
 
@@ -43,7 +44,19 @@ export default function ComposeScreen() {
 
   const [selectedContacts, setSelectedContacts] = useState<Contact[]>([]);
   const [selectedGroupIds, setSelectedGroupIds] = useState<string[]>([]);
+  const [customVariables, setCustomVariables] = useState<Variable[]>([]);
   const [message, setMessage] = useState("");
+
+  useEffect(() => {
+    loadCustomVariables();
+  }, []);
+
+  const loadCustomVariables = async () => {
+    try {
+      const data = await AsyncStorage.getItem("@sendhype/custom_variables");
+      if (data) setCustomVariables(JSON.parse(data));
+    } catch (e) {}
+  };
   const [showRecipientPicker, setShowRecipientPicker] = useState(false);
   const [pickerSegment, setPickerSegment] = useState<"contacts" | "groups">("contacts");
   const [isScheduled, setIsScheduled] = useState(false);
@@ -65,13 +78,22 @@ export default function ComposeScreen() {
     }
   }, [route.params?.templateId, templates]);
 
-  const personalizeMessage = useCallback((contact: Contact, msg: string) => {
+  const personalizeMessage = useCallback((contact: Contact, msg: string, variablesList: Variable[]) => {
     let personalized = msg
       .replace(/{first_name}/g, contact.firstName)
       .replace(/{last_name}/g, contact.lastName)
-      .replace(/{HI}/g, "Hello")
       .replace(/\[free_space\]/g, " ");
 
+    // 1. Process custom defined variables with random options
+    variablesList.forEach(v => {
+      const regex = new RegExp(`\\{${v.name}\\}`, 'gi');
+      // Use replace with a function to pick a NEW random option for every occurrence
+      personalized = personalized.replace(regex, () => {
+        return v.options[Math.floor(Math.random() * v.options.length)] || "";
+      });
+    });
+
+    // 2. Process contact-specific variables
     if (contact.variables) {
       Object.entries(contact.variables).forEach(([key, value]) => {
         const regex = new RegExp(`\\{${key}\\}`, 'gi');
@@ -134,7 +156,7 @@ export default function ComposeScreen() {
   };
 
   const openSMSApp = async (contact: Contact, msg: string) => {
-    const personalized = personalizeMessage(contact, msg);
+    const personalized = personalizeMessage(contact, msg, customVariables);
     const url = `sms:${contact.phone}${Platform.OS === 'ios' ? '&' : '?'}body=${encodeURIComponent(personalized)}`;
     
     try {
@@ -436,6 +458,14 @@ export default function ComposeScreen() {
                 disabled={sendingIndex !== null}
               />
             ))}
+            {customVariables.map((v) => (
+              <VariableButton
+                key={v.id}
+                label={v.name}
+                onPress={() => handleInsertVariable(`{${v.name}}`)}
+                disabled={sendingIndex !== null}
+              />
+            ))}
           </View>
           <TextInput
             style={[
@@ -461,7 +491,7 @@ export default function ComposeScreen() {
               <PreviewCard
                 key={contact.id}
                 contact={contact}
-                message={personalizeMessage(contact, message)}
+                message={personalizeMessage(contact, message, customVariables)}
               />
             ))}
             {allRecipients.length > 3 ? (

@@ -1,3 +1,10 @@
+export interface Variable {
+  id: string;
+  name: string; // e.g. "HI"
+  options: string[]; // e.g. ["Hello", "Hi", "Greetings"]
+  createdAt: string;
+}
+
 export interface Contact {
   id: string;
   firstName: string;
