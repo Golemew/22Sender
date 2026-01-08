@@ -66,11 +66,20 @@ export default function ComposeScreen() {
   }, [route.params?.templateId, templates]);
 
   const personalizeMessage = useCallback((contact: Contact, msg: string) => {
-    return msg
+    let personalized = msg
       .replace(/{first_name}/g, contact.firstName)
       .replace(/{last_name}/g, contact.lastName)
       .replace(/{HI}/g, "Hello")
       .replace(/\[free_space\]/g, " ");
+
+    if (contact.variables) {
+      Object.entries(contact.variables).forEach(([key, value]) => {
+        const regex = new RegExp(`\\{${key}\\}`, 'gi');
+        personalized = personalized.replace(regex, value);
+      });
+    }
+
+    return personalized;
   }, []);
 
   const allRecipients = useMemo(() => {
