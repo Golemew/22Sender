@@ -9,12 +9,14 @@ import { Spacing, BorderRadius } from "@/constants/theme";
 interface VariableButtonProps {
   label: string;
   onPress: () => void;
+  disabled?: boolean;
 }
 
-export function VariableButton({ label, onPress }: VariableButtonProps) {
+export function VariableButton({ label, onPress, disabled }: VariableButtonProps) {
   const { theme } = useTheme();
 
   const handlePress = () => {
+    if (disabled) return;
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
     onPress();
   };
@@ -22,9 +24,10 @@ export function VariableButton({ label, onPress }: VariableButtonProps) {
   return (
     <Pressable
       onPress={handlePress}
+      disabled={disabled}
       style={({ pressed }) => [
         styles.button,
-        { backgroundColor: theme.chipBackground, opacity: pressed ? 0.7 : 1 },
+        { backgroundColor: theme.chipBackground, opacity: (pressed || disabled) ? 0.7 : 1 },
       ]}
     >
       <ThemedText type="small" style={{ color: theme.primary, fontWeight: "500" }}>

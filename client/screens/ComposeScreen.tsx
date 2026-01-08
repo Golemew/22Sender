@@ -1,5 +1,5 @@
-import React, { useState, useCallback, useMemo, useEffect } from "react";
-import { View, StyleSheet, TextInput, Pressable, Alert, ScrollView, Platform } from "react-native";
+import React, { useState, useCallback, useMemo, useEffect, useRef } from "react";
+import { View, StyleSheet, TextInput, Pressable, Alert, ScrollView, Platform, Linking } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useNavigation, useRoute, RouteProp } from "@react-navigation/native";
 import { Feather } from "@expo/vector-icons";
@@ -51,6 +51,10 @@ export default function ComposeScreen() {
   const [showDatePicker, setShowDatePicker] = useState(false);
   const [showTimePicker, setShowTimePicker] = useState(false);
   const [sending, setSending] = useState(false);
+  
+  // State for step-by-step sending
+  const [sendingIndex, setSendingIndex] = useState<number | null>(null);
+  const [recipientList, setRecipientList] = useState<Contact[]>([]);
 
   useEffect(() => {
     if (route.params?.templateId) {
@@ -120,6 +124,22 @@ export default function ComposeScreen() {
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
   };
 
+  const openSMSApp = async (contact: Contact, msg: string) => {
+    const personalized = personalizeMessage(contact, msg);
+    const url = `sms:${contact.phone}${Platform.OS === 'ios' ? '&' : '?'}body=${encodeURIComponent(personalized)}`;
+    
+    try {
+      const supported = await Linking.canOpenURL(url);
+      if (supported) {
+        await Linking.openURL(url);
+      } else {
+        Alert.alert("Error", "SMS is not supported on this device.");
+      }
+    } catch (error) {
+      Alert.alert("Error", "Failed to open SMS app.");
+    }
+  };
+
   const handleSend = async () => {
     if (allRecipients.length === 0) {
       Alert.alert("No Recipients", "Please add at least one recipient or group.");
@@ -130,33 +150,79 @@ export default function ComposeScreen() {
       return;
     }
 
-    setSending(true);
-    Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+    if (isScheduled) {
+      setSending(true);
+      try {
+        await sendMessage({
+          content: message,
+          recipientIds: allRecipients.map((c) => c.id),
+          status: "scheduled",
+          scheduledAt: scheduledDate.toISOString(),
+        });
+        Alert.alert("Success", "Message scheduled successfully.", [{ text: "OK", onPress: () => navigation.goBack() }]);
+      } catch (error) {
+        Alert.alert("Error", "Failed to schedule message.");
+      } finally {
+        setSending(false);
+      }
+      return;
+    }
 
-    try {
+    // Direct Sending Flow (Step-by-step)
+    setRecipientList(allRecipients);
+    setSendingIndex(0);
+    setSending(true);
+    
+    // Open first recipient
+    await openSMSApp(allRecipients[0], message);
+  };
+
+  const handleNextRecipient = async () => {
+    if (sendingIndex === null) return;
+    
+    const nextIndex = sendingIndex + 1;
+    if (nextIndex < recipientList.length) {
+      setSendingIndex(nextIndex);
+      await openSMSApp(recipientList[nextIndex], message);
+    } else {
+      // Finished all recipients
+      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+      
+      // Save to history
       await sendMessage({
         content: message,
-        recipientIds: allRecipients.map((c) => c.id),
-        status: isScheduled ? "scheduled" : "sent",
-        scheduledAt: isScheduled ? scheduledDate.toISOString() : undefined,
-        sentAt: isScheduled ? undefined : new Date().toISOString(),
+        recipientIds: recipientList.map((c) => c.id),
+        status: "sent",
+        sentAt: new Date().toISOString(),
       });
 
       Alert.alert(
-        isScheduled ? "Message Scheduled" : "Messages Sent",
-        isScheduled
-          ? `Your message will be sent to ${allRecipients.length} recipient(s) at the scheduled time.`
-          : `Successfully sent to ${allRecipients.length} recipient(s).`,
+        "Finished",
+        `Successfully processed ${recipientList.length} recipient(s).`,
         [{ text: "OK", onPress: () => navigation.goBack() }]
       );
-    } catch (error) {
-      Alert.alert("Error", "Failed to send messages. Please try again.");
-    } finally {
       setSending(false);
+      setSendingIndex(null);
     }
   };
 
   const handleCancel = () => {
+    if (sendingIndex !== null) {
+      Alert.alert(
+        "Stop Sending?",
+        "Are you sure you want to stop the bulk sending process?",
+        [
+          { text: "Continue", style: "cancel" },
+          { text: "Stop", style: "destructive", onPress: () => {
+            setSending(false);
+            setSendingIndex(null);
+            navigation.goBack();
+          }},
+        ]
+      );
+      return;
+    }
+
     if (message.trim() || allRecipients.length > 0) {
       Alert.alert(
         "Discard Message?",
@@ -182,12 +248,12 @@ export default function ComposeScreen() {
         </Pressable>
         <ThemedText type="h4">Compose</ThemedText>
         <Pressable
-          onPress={handleSend}
-          disabled={sending}
-          style={({ pressed }) => [styles.headerButton, { opacity: pressed || sending ? 0.6 : 1 }]}
+          onPress={sendingIndex === null ? handleSend : handleNextRecipient}
+          disabled={sending && sendingIndex === null}
+          style={({ pressed }) => [styles.headerButton, { opacity: pressed ? 0.6 : 1 }]}
         >
           <ThemedText style={{ color: theme.primary, fontWeight: "600" }}>
-            {isScheduled ? "Schedule" : "Send"}
+            {sendingIndex !== null ? "Next" : (isScheduled ? "Schedule" : "Send")}
           </ThemedText>
         </Pressable>
       </View>
@@ -196,6 +262,23 @@ export default function ComposeScreen() {
         style={styles.scrollView}
         contentContainerStyle={[styles.content, { paddingBottom: insets.bottom + Spacing.xl }]}
       >
+        {sendingIndex !== null && (
+          <View style={[styles.sendingStatus, { backgroundColor: theme.primary + '20', borderColor: theme.primary }]}>
+            <ThemedText style={{ color: theme.primary, fontWeight: '600' }}>
+              Sending to {sendingIndex + 1} of {recipientList.length}
+            </ThemedText>
+            <ThemedText type="small" style={{ color: theme.textSecondary }}>
+              Tap 'Next' after sending the current message to proceed.
+            </ThemedText>
+            <Button 
+              onPress={handleNextRecipient}
+              style={{ marginTop: Spacing.sm }}
+            >
+              Next Recipient
+            </Button>
+          </View>
+        )}
+
         <View style={styles.section}>
           <ThemedText type="small" style={[styles.sectionLabel, { color: theme.textSecondary }]}>
             RECIPIENTS
@@ -224,9 +307,10 @@ export default function ComposeScreen() {
                 ))}
                 <Pressable
                   onPress={handleAddRecipient}
+                  disabled={sendingIndex !== null}
                   style={({ pressed }) => [
                     styles.addRecipientButton,
-                    { backgroundColor: theme.chipBackground, opacity: pressed ? 0.7 : 1 },
+                    { backgroundColor: theme.chipBackground, opacity: pressed || sendingIndex !== null ? 0.7 : 1 },
                   ]}
                 >
                   <Feather name="plus" size={16} color={theme.primary} />
@@ -326,13 +410,6 @@ export default function ComposeScreen() {
                   );
                 })
               )}
-              {((pickerSegment === "contacts" && contacts.length === 0) || (pickerSegment === "groups" && groups.length === 0)) ? (
-                <View style={styles.emptyPicker}>
-                  <ThemedText style={{ color: theme.textSecondary }}>
-                    No {pickerSegment} available.
-                  </ThemedText>
-                </View>
-              ) : null}
             </ScrollView>
           </View>
         ) : null}
@@ -347,6 +424,7 @@ export default function ComposeScreen() {
                 key={v.key}
                 label={v.label}
                 onPress={() => handleInsertVariable(v.key)}
+                disabled={sendingIndex !== null}
               />
             ))}
           </View>
@@ -361,10 +439,11 @@ export default function ComposeScreen() {
             value={message}
             onChangeText={setMessage}
             textAlignVertical="top"
+            editable={sendingIndex === null}
           />
         </View>
 
-        {selectedContacts.length > 0 && message.trim() ? (
+        {allRecipients.length > 0 && message.trim() && sendingIndex === null ? (
           <View style={styles.section}>
             <ThemedText type="small" style={[styles.sectionLabel, { color: theme.textSecondary }]}>
               PREVIEW
@@ -376,74 +455,81 @@ export default function ComposeScreen() {
                 message={personalizeMessage(contact, message)}
               />
             ))}
-            {selectedContacts.length > 3 ? (
+            {allRecipients.length > 3 ? (
               <ThemedText type="small" style={{ color: theme.textSecondary, textAlign: "center" }}>
-                +{selectedContacts.length - 3} more recipient(s)
+                +{allRecipients.length - 3} more recipient(s)
               </ThemedText>
             ) : null}
           </View>
         ) : null}
 
-        <View style={styles.section}>
-          <Pressable
-            onPress={() => setIsScheduled(!isScheduled)}
-            style={({ pressed }) => [
-              styles.scheduleToggle,
-              { backgroundColor: theme.backgroundDefault, opacity: pressed ? 0.8 : 1 },
-            ]}
-          >
-            <View style={styles.scheduleToggleContent}>
-              <Feather name="clock" size={20} color={theme.secondary} />
-              <ThemedText>Schedule for later</ThemedText>
-            </View>
-            <Feather
-              name={isScheduled ? "check-square" : "square"}
-              size={22}
-              color={isScheduled ? theme.primary : theme.textSecondary}
-            />
-          </Pressable>
+        {sendingIndex === null && (
+          <View style={styles.section}>
+            <Pressable
+              onPress={() => setIsScheduled(!isScheduled)}
+              style={({ pressed }) => [
+                styles.scheduleToggle,
+                { backgroundColor: theme.backgroundDefault, opacity: pressed ? 0.8 : 1 },
+              ]}
+            >
+              <View style={styles.scheduleToggleContent}>
+                <Feather name="clock" size={20} color={theme.secondary} />
+                <ThemedText>Schedule for later</ThemedText>
+              </View>
+              <Feather
+                name={isScheduled ? "check-square" : "square"}
+                size={22}
+                color={isScheduled ? theme.primary : theme.textSecondary}
+              />
+            </Pressable>
 
-          {isScheduled ? (
-            <View style={styles.dateTimeContainer}>
-              <Pressable
-                onPress={() => setShowDatePicker(true)}
-                style={[styles.dateTimeButton, { backgroundColor: theme.backgroundDefault }]}
-              >
-                <Feather name="calendar" size={18} color={theme.primary} />
-                <ThemedText>
-                  {scheduledDate.toLocaleDateString()}
-                </ThemedText>
-              </Pressable>
-              <Pressable
-                onPress={() => setShowTimePicker(true)}
-                style={[styles.dateTimeButton, { backgroundColor: theme.backgroundDefault }]}
-              >
-                <Feather name="clock" size={18} color={theme.primary} />
-                <ThemedText>
-                  {scheduledDate.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}
-                </ThemedText>
-              </Pressable>
-            </View>
-          ) : null}
+            {isScheduled ? (
+              <View style={styles.dateTimeContainer}>
+                <Pressable
+                  onPress={() => setShowDatePicker(true)}
+                  style={[styles.dateTimeButton, { backgroundColor: theme.backgroundDefault }]}
+                >
+                  <Feather name="calendar" size={18} color={theme.primary} />
+                  <ThemedText>
+                    {scheduledDate.toLocaleDateString()}
+                  </ThemedText>
+                </Pressable>
+                <Pressable
+                  onPress={() => setShowTimePicker(true)}
+                  style={[styles.dateTimeButton, { backgroundColor: theme.backgroundDefault }]}
+                >
+                  <Feather name="clock" size={18} color={theme.primary} />
+                  <ThemedText>
+                    {scheduledDate.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}
+                  </ThemedText>
+                </Pressable>
+              </View>
+            ) : null}
 
-          {(showDatePicker || showTimePicker) && Platform.OS !== "web" ? (
-            <DateTimePicker
-              value={scheduledDate}
-              mode={showDatePicker ? "date" : "time"}
-              display="default"
-              minimumDate={new Date()}
-              onChange={(event, date) => {
-                setShowDatePicker(false);
-                setShowTimePicker(false);
-                if (date) setScheduledDate(date);
-              }}
-            />
-          ) : null}
-        </View>
+            {(showDatePicker || showTimePicker) && Platform.OS !== "web" ? (
+              <DateTimePicker
+                value={scheduledDate}
+                mode={showDatePicker ? "date" : "time"}
+                display="default"
+                minimumDate={new Date()}
+                onChange={(event, date) => {
+                  setShowDatePicker(false);
+                  setShowTimePicker(false);
+                  if (date) setScheduledDate(date);
+                }}
+              />
+            ) : null}
+          </View>
+        )}
 
         <View style={styles.sendButtonContainer}>
-          <Button onPress={handleSend} disabled={sending}>
-            {sending ? "Sending..." : isScheduled ? "Schedule Message" : "Send Now"}
+          <Button 
+            onPress={sendingIndex === null ? handleSend : handleNextRecipient} 
+            disabled={sending && sendingIndex === null}
+          >
+            {sendingIndex !== null 
+              ? `Next (${sendingIndex + 1}/${recipientList.length})` 
+              : (sending ? "Sending..." : (isScheduled ? "Schedule Message" : "Send Now"))}
           </Button>
         </View>
       </KeyboardAwareScrollViewCompat>
@@ -465,6 +551,7 @@ const styles = StyleSheet.create({
   headerButton: {
     paddingVertical: Spacing.sm,
     paddingHorizontal: Spacing.sm,
+    minWidth: 60,
   },
   scrollView: {
     flex: 1,
@@ -547,10 +634,6 @@ const styles = StyleSheet.create({
   contactInfo: {
     flex: 1,
   },
-  emptyPicker: {
-    padding: Spacing.xl,
-    alignItems: "center",
-  },
   variableBar: {
     flexDirection: "row",
     flexWrap: "wrap",
@@ -590,4 +673,11 @@ const styles = StyleSheet.create({
   sendButtonContainer: {
     paddingTop: Spacing.lg,
   },
+  sendingStatus: {
+    padding: Spacing.md,
+    borderRadius: BorderRadius.sm,
+    borderWidth: 1,
+    gap: Spacing.xs,
+  },
 });
+
