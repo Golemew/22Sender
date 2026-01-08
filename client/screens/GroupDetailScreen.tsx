@@ -334,7 +334,7 @@ export default function GroupDetailScreen() {
           </View>
           <View style={styles.modalContent}>
             <ThemedText type="small" style={[styles.instructions, { color: theme.textSecondary }]}>
-              Paste contact information (e.g., "Name Phone" or just phone numbers). Each contact on a new line or separated by commas.
+              Paste contact info (e.g., "John Doe 1234567890 hi:Hello city:NY"). Each contact on a new line. Format: Name Phone Key:Value
             </ThemedText>
             <TextInput
               style={[styles.pasteInput, { 

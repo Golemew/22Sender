@@ -210,10 +210,18 @@ export function useContacts() {
         const phoneMatch = line.match(/(\+?\d[\d\s-]{5,}\d)/);
         if (phoneMatch) {
           const phone = normalizePhone(phoneMatch[0]);
-          const namePart = line.replace(phoneMatch[0], "").trim();
+          let remainingText = line.replace(phoneMatch[0], "").trim();
           
           if (!existingPhones.has(phone)) {
-            const names = namePart.split(/\s+/);
+            // Extract variables (Key:Value)
+            const variables: Record<string, string> = {};
+            const varMatches = remainingText.matchAll(/(\w+):([^:\s]+)/g);
+            for (const match of varMatches) {
+              variables[match[1].toLowerCase()] = match[2];
+              remainingText = remainingText.replace(match[0], "").trim();
+            }
+
+            const names = remainingText.split(/\s+/);
             const firstName = names[0] || "Contact";
             const lastName = names.slice(1).join(" ") || phone.slice(-4);
 
@@ -222,6 +230,7 @@ export function useContacts() {
               firstName,
               lastName,
               phone,
+              variables,
               createdAt: new Date().toISOString(),
             });
             existingPhones.add(phone);
