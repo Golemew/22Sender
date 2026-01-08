@@ -59,27 +59,51 @@ export default function GroupDetailScreen() {
     if (!group || !pasteText.trim()) return;
 
     // Split by newlines, commas, or semicolons
-    const rawNumbers = pasteText.split(/[\n,;]+/).map(n => n.trim()).filter(n => n.length >= 7);
+    const lines = pasteText.split(/[\n,;]+/).map(n => n.trim()).filter(n => n.length > 0);
     
-    if (rawNumbers.length === 0) {
-      Alert.alert("Invalid Input", "Please enter valid phone numbers (at least 7 digits).");
+    if (lines.length === 0) {
+      Alert.alert("Invalid Input", "Please enter valid contact data.");
       return;
     }
 
     const normalizePhone = (phone: string) => phone.replace(/[^\d+]/g, "");
-    const normalizedNumbers = rawNumbers.map(normalizePhone);
+    
+    const newContactsToCreate = [];
+    const contactIdsToGroup = [];
 
-    // 1. Create new contacts for numbers that don't exist
-    const existingPhones = new Set(contacts.map(c => normalizePhone(c.phone)));
-    const newContactsToCreate = normalizedNumbers
-      .filter(phone => !existingPhones.has(phone))
-      .map(phone => ({
-        id: generateId(),
-        firstName: "Contact",
-        lastName: phone.slice(-4),
-        phone,
-        createdAt: new Date().toISOString(),
-      }));
+    for (const line of lines) {
+      // Basic parsing: Name + Phone or just Phone
+      // Matches typical patterns like "John Doe 1234567890" or "1234567890"
+      const phoneMatch = line.match(/(\+?\d[\d\s-]{5,}\d)/);
+      if (phoneMatch) {
+        const phone = normalizePhone(phoneMatch[0]);
+        const namePart = line.replace(phoneMatch[0], "").trim();
+        
+        const existingContact = contacts.find(c => normalizePhone(c.phone) === phone);
+        if (existingContact) {
+          contactIdsToGroup.push(existingContact.id);
+        } else {
+          const names = namePart.split(/\s+/);
+          const firstName = names[0] || "Contact";
+          const lastName = names.slice(1).join(" ") || phone.slice(-4);
+          
+          const newContact = {
+            id: generateId(),
+            firstName,
+            lastName,
+            phone,
+            createdAt: new Date().toISOString(),
+          };
+          newContactsToCreate.push(newContact);
+          contactIdsToGroup.push(newContact.id);
+        }
+      }
+    }
+
+    if (contactIdsToGroup.length === 0) {
+      Alert.alert("No valid contacts", "Could not find valid phone numbers in the text.");
+      return;
+    }
 
     let allContacts = [...contacts];
     if (newContactsToCreate.length > 0) {
@@ -88,17 +112,12 @@ export default function GroupDetailScreen() {
       await refresh();
     }
 
-    // 2. Identify IDs of all contacts to add to group
-    const contactIdsToAdd = allContacts
-      .filter(c => normalizedNumbers.includes(normalizePhone(c.phone)))
-      .map(c => c.id);
-
     // 3. Update group
-    await addMembersToGroup(group.id, contactIdsToAdd);
+    await addMembersToGroup(group.id, contactIdsToGroup);
     
     setPasteText("");
     setShowPasteModal(false);
-    Alert.alert("Success", `Added ${contactIdsToAdd.length} contacts to the group.`);
+    Alert.alert("Success", `Processed ${contactIdsToGroup.length} contacts.`);
   };
 
   const handleDelete = () => {
@@ -110,8 +129,8 @@ export default function GroupDetailScreen() {
         {
           text: "Delete",
           style: "destructive",
-          onPress: () => {
-            deleteGroup(route.params.groupId);
+          onPress: async () => {
+            await deleteGroup(route.params.groupId);
             navigation.goBack();
           },
         },
@@ -276,7 +295,7 @@ export default function GroupDetailScreen() {
           </View>
           <View style={styles.modalContent}>
             <ThemedText type="small" style={[styles.instructions, { color: theme.textSecondary }]}>
-              Paste phone numbers separated by commas, semicolons, or new lines. We'll automatically create contacts and add them to this group.
+              Paste contact info (e.g., "John Doe 1234567890" or just numbers). Each line should have a phone number. We'll automatically create contacts and add them to this group.
             </ThemedText>
             <TextInput
               style={[styles.pasteInput, { 

@@ -121,7 +121,9 @@ export default function ContactsScreen() {
     if (selectedSegment === 0) {
       showImportOptions();
     } else {
-      addGroup({ name: `Group ${groups.length + 1}`, memberIds: [] });
+      addGroup({ name: `Group ${groups.length + 1}`, memberIds: [] }).then(newGroup => {
+        navigation.navigate("GroupDetail", { groupId: newGroup.id });
+      });
     }
   };
 
@@ -257,21 +259,27 @@ export default function ContactsScreen() {
         visible={showPasteModal}
         animationType="slide"
         presentationStyle="pageSheet"
-        onRequestClose={() => setShowPasteModal(false)}
+        onRequestClose={() => {
+          setPasteText("");
+          setShowPasteModal(false);
+        }}
       >
         <View style={[styles.modalContainer, { backgroundColor: theme.backgroundRoot }]}>
           <View style={styles.modalHeader}>
-            <Pressable onPress={() => setShowPasteModal(false)}>
+            <Pressable onPress={() => {
+              setPasteText("");
+              setShowPasteModal(false);
+            }}>
               <ThemedText style={{ color: theme.primary }}>Cancel</ThemedText>
             </Pressable>
-            <ThemedText type="h4">Paste Phone Numbers</ThemedText>
+            <ThemedText type="h4">Paste Contacts</ThemedText>
             <Pressable onPress={handlePasteSubmit}>
               <ThemedText style={{ color: theme.primary, fontWeight: "600" }}>Add</ThemedText>
             </Pressable>
           </View>
           <View style={styles.modalContent}>
             <ThemedText type="small" style={[styles.instructions, { color: theme.textSecondary }]}>
-              Paste phone numbers separated by commas, semicolons, or new lines. Each number should be at least 7 digits.
+              Paste contact information (e.g., "Name Phone" or just phone numbers). Each contact on a new line or separated by commas.
             </ThemedText>
             <TextInput
               style={[styles.pasteInput, { 
