@@ -1,8 +1,9 @@
 import React, { useState, useMemo } from "react";
-import { View, ScrollView, StyleSheet, Pressable, TextInput, Alert, Modal } from "react-native";
+import { View, ScrollView, StyleSheet, Pressable, TextInput, Alert, Modal, ActionSheetIOS, Platform } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useNavigation, useRoute, RouteProp } from "@react-navigation/native";
 import { Feather } from "@expo/vector-icons";
+import * as WebBrowser from "expo-web-browser";
 
 import { ThemedText } from "@/components/ThemedText";
 import { ThemedView } from "@/components/ThemedView";
@@ -13,7 +14,8 @@ import { Spacing, BorderRadius } from "@/constants/theme";
 import { RootStackParamList } from "@/navigation/RootStackNavigator";
 import { useGroups } from "@/hooks/useGroups";
 import { useContacts } from "@/hooks/useContacts";
-import { generateId, saveContacts } from "@/lib/storage";
+import { generateId, saveContacts, getContacts } from "@/lib/storage";
+import { getApiUrl } from "@/lib/query-client";
 
 type RouteProps = RouteProp<RootStackParamList, "GroupDetail">;
 
@@ -23,7 +25,7 @@ export default function GroupDetailScreen() {
   const navigation = useNavigation();
   const route = useRoute<RouteProps>();
   const { groups, updateGroup, deleteGroup, addMembersToGroup } = useGroups();
-  const { contacts, refresh } = useContacts();
+  const { contacts, refresh, importContacts, importFromCSV } = useContacts();
 
   const group = useMemo(() => {
     return groups.find((g) => g.id === route.params.groupId);
@@ -34,6 +36,68 @@ export default function GroupDetailScreen() {
   const [showMemberPicker, setShowMemberPicker] = useState(false);
   const [showPasteModal, setShowPasteModal] = useState(false);
   const [pasteText, setPasteText] = useState("");
+
+  const handleDownloadTemplate = async () => {
+    try {
+      const url = new URL("/api/templates/contacts-template.csv", getApiUrl()).toString();
+      await WebBrowser.openBrowserAsync(url);
+    } catch (error) {
+      Alert.alert("Error", "Failed to download template.");
+    }
+  };
+
+  const handleImportContacts = async () => {
+    const imported = await importContacts();
+    if (group && imported && imported.length > 0) {
+      const newIds = imported.map(c => c.id);
+      await addMembersToGroup(group.id, newIds);
+    }
+  };
+
+  const handleImportCSV = async () => {
+    const imported = await importFromCSV();
+    if (group && imported && imported.length > 0) {
+      const newIds = imported.map(c => c.id);
+      await addMembersToGroup(group.id, newIds);
+    }
+  };
+
+  const showImportOptions = () => {
+    if (Platform.OS === "ios") {
+      ActionSheetIOS.showActionSheetWithOptions(
+        {
+          options: [
+            "Cancel",
+            "Import from Device",
+            "Paste Contacts",
+            "Import CSV File",
+            "Download CSV Template",
+          ],
+          cancelButtonIndex: 0,
+          title: "Add Members",
+          message: "Choose how you want to add members to this group",
+        },
+        (buttonIndex) => {
+          if (buttonIndex === 1) handleImportContacts();
+          else if (buttonIndex === 2) setShowPasteModal(true);
+          else if (buttonIndex === 3) handleImportCSV();
+          else if (buttonIndex === 4) handleDownloadTemplate();
+        }
+      );
+    } else {
+      Alert.alert(
+        "Add Members",
+        "Choose how you want to add members to this group",
+        [
+          { text: "Cancel", style: "cancel" },
+          { text: "Import from Device", onPress: handleImportContacts },
+          { text: "Paste Contacts", onPress: () => setShowPasteModal(true) },
+          { text: "Import CSV File", onPress: handleImportCSV },
+          { text: "Download CSV Template", onPress: handleDownloadTemplate },
+        ]
+      );
+    }
+  };
 
   const members = useMemo(() => {
     if (!group) return [];
@@ -58,66 +122,35 @@ export default function GroupDetailScreen() {
   const handlePasteSubmit = async () => {
     if (!group || !pasteText.trim()) return;
 
-    // Split by newlines, commas, or semicolons
-    const lines = pasteText.split(/[\n,;]+/).map(n => n.trim()).filter(n => n.length > 0);
+    const imported = await bulkAddFromText(pasteText);
     
-    if (lines.length === 0) {
-      Alert.alert("Invalid Input", "Please enter valid contact data.");
-      return;
-    }
-
-    const normalizePhone = (phone: string) => phone.replace(/[^\d+]/g, "");
+    // Also include existing contacts that were mentioned in the paste
+    // (though bulkAddFromText only returns *newly created* contacts)
+    // To support adding *existing* contacts to the group via paste, we need to find them
     
-    const newContactsToCreate = [];
-    const contactIdsToGroup = [];
-
+    const lines = pasteText.split(/[\n,;]+/).map((line) => line.trim()).filter(Boolean);
+    const normalizePhone = (p: string) => p.replace(/[^\d+]/g, "");
+    const mentionPhones = new Set();
+    
     for (const line of lines) {
-      // Basic parsing: Name + Phone or just Phone
-      // Matches typical patterns like "John Doe 1234567890" or "1234567890"
       const phoneMatch = line.match(/(\+?\d[\d\s-]{5,}\d)/);
       if (phoneMatch) {
-        const phone = normalizePhone(phoneMatch[0]);
-        const namePart = line.replace(phoneMatch[0], "").trim();
-        
-        const existingContact = contacts.find(c => normalizePhone(c.phone) === phone);
-        if (existingContact) {
-          contactIdsToGroup.push(existingContact.id);
-        } else {
-          const names = namePart.split(/\s+/);
-          const firstName = names[0] || "Contact";
-          const lastName = names.slice(1).join(" ") || phone.slice(-4);
-          
-          const newContact = {
-            id: generateId(),
-            firstName,
-            lastName,
-            phone,
-            createdAt: new Date().toISOString(),
-          };
-          newContactsToCreate.push(newContact);
-          contactIdsToGroup.push(newContact.id);
-        }
+        mentionPhones.add(normalizePhone(phoneMatch[0]));
       }
     }
 
-    if (contactIdsToGroup.length === 0) {
-      Alert.alert("No valid contacts", "Could not find valid phone numbers in the text.");
-      return;
-    }
+    // Refresh contacts list to get newly created ones
+    const currentContacts = await getContacts();
+    const contactIdsToGroup = currentContacts
+      .filter(c => mentionPhones.has(normalizePhone(c.phone)))
+      .map(c => c.id);
 
-    let allContacts = [...contacts];
-    if (newContactsToCreate.length > 0) {
-      allContacts = [...allContacts, ...newContactsToCreate];
-      await saveContacts(allContacts);
-      await refresh();
+    if (contactIdsToGroup.length > 0) {
+      await addMembersToGroup(group.id, contactIdsToGroup);
     }
-
-    // 3. Update group
-    await addMembersToGroup(group.id, contactIdsToGroup);
     
     setPasteText("");
     setShowPasteModal(false);
-    Alert.alert("Success", `Processed ${contactIdsToGroup.length} contacts.`);
   };
 
   const handleDelete = () => {
@@ -190,11 +223,11 @@ export default function GroupDetailScreen() {
             </ThemedText>
             <View style={styles.headerActions}>
               <Pressable
-                onPress={() => setShowPasteModal(true)}
+                onPress={showImportOptions}
                 style={({ pressed }) => ({ opacity: pressed ? 0.6 : 1, marginRight: Spacing.md })}
               >
                 <ThemedText style={{ color: theme.primary }}>
-                  Paste
+                  Add
                 </ThemedText>
               </Pressable>
               <Pressable
@@ -202,7 +235,7 @@ export default function GroupDetailScreen() {
                 style={({ pressed }) => ({ opacity: pressed ? 0.6 : 1 })}
               >
                 <ThemedText style={{ color: theme.primary }}>
-                  {showMemberPicker ? "Done" : "Edit"}
+                  {showMemberPicker ? "Done" : "Select"}
                 </ThemedText>
               </Pressable>
             </View>
@@ -281,21 +314,27 @@ export default function GroupDetailScreen() {
         visible={showPasteModal}
         animationType="slide"
         presentationStyle="pageSheet"
-        onRequestClose={() => setShowPasteModal(false)}
+        onRequestClose={() => {
+          setPasteText("");
+          setShowPasteModal(false);
+        }}
       >
         <View style={[styles.modalContainer, { backgroundColor: theme.backgroundRoot }]}>
           <View style={styles.modalHeader}>
-            <Pressable onPress={() => setShowPasteModal(false)}>
+            <Pressable onPress={() => {
+              setPasteText("");
+              setShowPasteModal(false);
+            }}>
               <ThemedText style={{ color: theme.primary }}>Cancel</ThemedText>
             </Pressable>
-            <ThemedText type="h4">Paste Group Members</ThemedText>
+            <ThemedText type="h4">Paste Contacts</ThemedText>
             <Pressable onPress={handlePasteSubmit}>
               <ThemedText style={{ color: theme.primary, fontWeight: "600" }}>Add</ThemedText>
             </Pressable>
           </View>
           <View style={styles.modalContent}>
             <ThemedText type="small" style={[styles.instructions, { color: theme.textSecondary }]}>
-              Paste contact info (e.g., "John Doe 1234567890" or just numbers). Each line should have a phone number. We'll automatically create contacts and add them to this group.
+              Paste contact information (e.g., "Name Phone" or just phone numbers). Each contact on a new line or separated by commas.
             </ThemedText>
             <TextInput
               style={[styles.pasteInput, { 
