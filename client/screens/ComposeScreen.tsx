@@ -28,8 +28,6 @@ type RouteProps = RouteProp<RootStackParamList, "Compose">;
 const variables = [
   { key: "{first_name}", label: "First Name" },
   { key: "{last_name}", label: "Last Name" },
-  { key: "{HI}", label: "HI" },
-  { key: "[free_space]", label: "Free Space" },
 ];
 
 export default function ComposeScreen() {
@@ -81,8 +79,7 @@ export default function ComposeScreen() {
   const personalizeMessage = useCallback((contact: Contact, msg: string, variablesList: Variable[]) => {
     let personalized = msg
       .replace(/{first_name}/g, contact.firstName)
-      .replace(/{last_name}/g, contact.lastName)
-      .replace(/\[free_space\]/g, " ");
+      .replace(/{last_name}/g, contact.lastName);
 
     // 1. Process custom defined variables with random options
     variablesList.forEach(v => {
