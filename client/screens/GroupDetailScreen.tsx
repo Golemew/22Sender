@@ -25,7 +25,7 @@ export default function GroupDetailScreen() {
   const navigation = useNavigation();
   const route = useRoute<RouteProps>();
   const { groups, updateGroup, deleteGroup, addMembersToGroup } = useGroups();
-  const { contacts, refresh, importContacts, importFromCSV } = useContacts();
+  const { contacts, refresh, importContacts, importFromCSV, bulkAddFromText } = useContacts();
 
   const group = useMemo(() => {
     return groups.find((g) => g.id === route.params.groupId);
