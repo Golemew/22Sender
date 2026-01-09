@@ -258,28 +258,32 @@ export default function ContactsScreen() {
       <Modal
         visible={showPasteModal}
         animationType="slide"
-        presentationStyle="pageSheet"
+        presentationStyle="fullScreen"
         onRequestClose={() => {
           setPasteText("");
           setShowPasteModal(false);
         }}
       >
-        <View style={[styles.modalContainer, { backgroundColor: theme.backgroundRoot }]}>
-          <View style={styles.modalHeader}>
-            <Pressable onPress={() => {
-              setPasteText("");
-              setShowPasteModal(false);
-            }}>
+        <ThemedView style={styles.modalContainer}>
+          <View style={[styles.modalHeader, { paddingTop: insets.top }]}>
+            <Pressable 
+              style={styles.headerButton}
+              onPress={() => {
+                setPasteText("");
+                setShowPasteModal(false);
+              }}
+            >
               <ThemedText style={{ color: theme.primary }}>Cancel</ThemedText>
             </Pressable>
-            <ThemedText type="h4">Paste Contacts</ThemedText>
-            <Pressable onPress={handlePasteSubmit}>
-              <ThemedText style={{ color: theme.primary, fontWeight: "600" }}>Add</ThemedText>
+            <ThemedText type="h4">Import Contacts</ThemedText>
+            <Pressable style={styles.headerButton} onPress={handlePasteSubmit}>
+              <ThemedText style={{ color: theme.primary, fontWeight: "600" }}>Import</ThemedText>
             </Pressable>
           </View>
           <View style={styles.modalContent}>
             <ThemedText type="small" style={[styles.instructions, { color: theme.textSecondary }]}>
-              Paste contact info (e.g., "John Doe 1234567890 hi:Hello city:NY"). Each contact on a new line. Format: Name Phone Key:Value
+              Paste contact info below. You can edit and moderate the list before importing.
+              {"\n"}Format: Name Phone Key:Value (Each contact on a new line)
             </ThemedText>
             <TextInput
               style={[styles.pasteInput, { 
@@ -287,16 +291,18 @@ export default function ContactsScreen() {
                 color: theme.text,
                 borderColor: theme.separator,
               }]}
-              placeholder="e.g., John Doe +1555123456 city:NY"
+              placeholder="e.g., John Doe +1555123456 city:NY&#10;Jane Smith +1555987654"
               placeholderTextColor={theme.textSecondary}
               value={pasteText}
               onChangeText={setPasteText}
               multiline
-              numberOfLines={10}
+              autoFocus
               textAlignVertical="top"
+              autoCapitalize="none"
+              autoCorrect={false}
             />
           </View>
-        </View>
+        </ThemedView>
       </Modal>
     </ThemedView>
   );
@@ -364,9 +370,13 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "space-between",
     paddingHorizontal: Spacing.lg,
-    paddingVertical: Spacing.md,
+    paddingBottom: Spacing.md,
     borderBottomWidth: StyleSheet.hairlineWidth,
     borderBottomColor: "#E0E0E0",
+  },
+  headerButton: {
+    paddingVertical: Spacing.sm,
+    minWidth: 60,
   },
   modalContent: {
     flex: 1,
