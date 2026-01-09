@@ -64,7 +64,7 @@ export default function ComposeScreen() {
 
   const loadCustomVariables = async () => {
     try {
-      const data = await AsyncStorage.getItem("@sendhype/custom_variables");
+      const data = await AsyncStorage.getItem("@mysender/custom_variables");
       if (data) setCustomVariables(JSON.parse(data));
     } catch (e) {}
   };
@@ -800,6 +800,46 @@ const styles = StyleSheet.create({
     borderRadius: BorderRadius.sm,
     borderWidth: 1,
     gap: Spacing.xs,
+  },
+  optionRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    padding: Spacing.md,
+    borderRadius: BorderRadius.sm,
+    gap: Spacing.md,
+  },
+  counterContainer: {
+    flexDirection: "row",
+    alignItems: "center",
+    backgroundColor: "rgba(0, 122, 255, 0.1)",
+    borderRadius: BorderRadius.sm,
+    padding: 4,
+  },
+  counterButton: {
+    padding: Spacing.xs,
+    width: 36,
+    height: 36,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  counterText: {
+    paddingHorizontal: Spacing.sm,
+    fontWeight: "600",
+    minWidth: 30,
+    textAlign: "center",
+    fontSize: 16,
+  },
+  messageTabs: {
+    flexDirection: "row",
+    gap: Spacing.sm,
+    marginBottom: Spacing.sm,
+  },
+  messageTab: {
+    paddingVertical: Spacing.xs,
+    paddingHorizontal: Spacing.md,
+    borderRadius: BorderRadius.full,
+    borderWidth: 1,
+    borderColor: "transparent",
   },
 });
 

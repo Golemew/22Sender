@@ -30,14 +30,14 @@ export default function SettingsScreen() {
 
   const loadVariables = async () => {
     try {
-      const data = await AsyncStorage.getItem("@sendhype/custom_variables");
+      const data = await AsyncStorage.getItem("@mysender/custom_variables");
       if (data) setCustomVariables(JSON.parse(data));
     } catch (e) {}
   };
 
   const saveVariables = async (vars: Variable[]) => {
     try {
-      await AsyncStorage.setItem("@sendhype/custom_variables", JSON.stringify(vars));
+      await AsyncStorage.setItem("@mysender/custom_variables", JSON.stringify(vars));
       setCustomVariables(vars);
     } catch (e) {}
   };
@@ -218,7 +218,7 @@ export default function SettingsScreen() {
             resizeMode="contain"
           />
           <ThemedText type="small" style={{ color: theme.textSecondary, textAlign: "center" }}>
-            SendHype{"\n"}Free and open bulk messaging
+            MySender{"\n"}Free and open bulk messaging
           </ThemedText>
         </View>
       </ScrollView>

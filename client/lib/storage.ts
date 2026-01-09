@@ -2,11 +2,11 @@ import AsyncStorage from "@react-native-async-storage/async-storage";
 import { Contact, Group, Template, Message, Settings } from "@/types";
 
 const STORAGE_KEYS = {
-  CONTACTS: "@sendhype/contacts",
-  GROUPS: "@sendhype/groups",
-  TEMPLATES: "@sendhype/templates",
-  MESSAGES: "@sendhype/messages",
-  SETTINGS: "@sendhype/settings",
+  CONTACTS: "@mysender/contacts",
+  GROUPS: "@mysender/groups",
+  TEMPLATES: "@mysender/templates",
+  MESSAGES: "@mysender/messages",
+  SETTINGS: "@mysender/settings",
 };
 
 const DEFAULT_SETTINGS: Settings = {

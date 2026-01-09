@@ -1,7 +1,7 @@
-# SendHype - Bulk Messaging App
+# MySender - Bulk Messaging App
 
 ## Overview
-SendHype is a local-first bulk messaging app built with React Native/Expo. It allows users to send personalized messages to multiple contacts using templates with variable substitution.
+MySender is a local-first bulk messaging app built with React Native/Expo. It allows users to send personalized messages to multiple contacts using templates with variable substitution.
 
 ## Key Features
 - **Bulk Messaging**: Send personalized messages to multiple contacts at once

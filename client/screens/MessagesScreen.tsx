@@ -76,7 +76,7 @@ export default function MessagesScreen() {
   return (
     <ThemedView style={styles.container}>
       <View style={[styles.header, { paddingTop: insets.top + Spacing.lg }]}>
-        <HeaderTitle title="SendHype" />
+        <HeaderTitle title="MySender" />
         <Pressable
           style={({ pressed }) => [
             styles.filterButton,

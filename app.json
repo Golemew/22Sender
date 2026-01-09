@@ -1,18 +1,18 @@
 {
   "expo": {
-    "name": "SendHype",
-    "slug": "sendhype",
+    "name": "MySender",
+    "slug": "mysender",
     "version": "1.0.0",
     "orientation": "portrait",
     "icon": "./assets/images/icon.png",
-    "scheme": "sendhype",
+    "scheme": "mysender",
     "userInterfaceStyle": "automatic",
     "newArchEnabled": true,
     "ios": {
       "supportsTablet": true,
-      "bundleIdentifier": "com.sendhype.app",
+      "bundleIdentifier": "com.mysender.app",
       "infoPlist": {
-        "NSContactsUsageDescription": "SendHype needs access to your contacts to send personalized messages."
+        "NSContactsUsageDescription": "MySender needs access to your contacts to send personalized messages."
       }
     },
     "android": {
@@ -22,7 +22,7 @@
       },
       "edgeToEdgeEnabled": true,
       "predictiveBackGestureEnabled": false,
-      "package": "com.sendhype.app",
+      "package": "com.mysender.app",
       "permissions": ["android.permission.READ_CONTACTS"]
     },
     "web": {
@@ -46,7 +46,7 @@
       [
         "expo-contacts",
         {
-          "contactsPermission": "Allow SendHype to access your contacts to send personalized messages."
+          "contactsPermission": "Allow MySender to access your contacts to send personalized messages."
         }
       ]
     ],

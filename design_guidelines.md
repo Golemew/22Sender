@@ -1,4 +1,4 @@
-# Design Guidelines: SendHype-Style Bulk Messaging iOS App
+# Design Guidelines: MySender Bulk Messaging iOS App
 
 ## Architecture Decisions
 
