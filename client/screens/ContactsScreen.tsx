@@ -87,7 +87,7 @@ export default function ContactsScreen() {
           options: [
             "Cancel",
             "Import from Device",
-            "Paste Phone Numbers",
+            "Paste Contacts",
             "Import CSV File",
             "Download CSV Template",
           ],
@@ -109,7 +109,7 @@ export default function ContactsScreen() {
         [
           { text: "Cancel", style: "cancel" },
           { text: "Import from Device", onPress: importContacts },
-          { text: "Paste Phone Numbers", onPress: () => setShowPasteModal(true) },
+          { text: "Paste Contacts", onPress: () => setShowPasteModal(true) },
           { text: "Import CSV File", onPress: importFromCSV },
           { text: "Download CSV Template", onPress: handleDownloadTemplate },
         ]
@@ -279,7 +279,7 @@ export default function ContactsScreen() {
           </View>
           <View style={styles.modalContent}>
             <ThemedText type="small" style={[styles.instructions, { color: theme.textSecondary }]}>
-              Paste contact information (e.g., "Name Phone" or just phone numbers). Each contact on a new line or separated by commas.
+              Paste contact info (e.g., "John Doe 1234567890 hi:Hello city:NY"). Each contact on a new line. Format: Name Phone Key:Value
             </ThemedText>
             <TextInput
               style={[styles.pasteInput, { 
@@ -287,7 +287,7 @@ export default function ContactsScreen() {
                 color: theme.text,
                 borderColor: theme.separator,
               }]}
-              placeholder="e.g., +1555123456, +1555789012"
+              placeholder="e.g., John Doe +1555123456 city:NY"
               placeholderTextColor={theme.textSecondary}
               value={pasteText}
               onChangeText={setPasteText}
