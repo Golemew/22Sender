@@ -48,7 +48,7 @@ export default function SettingsScreen() {
       return;
     }
 
-    const options = newVarOptions.split(",").map(o => o.trim()).filter(Boolean);
+    const options = newVarOptions.split("#").map(o => o.trim()).filter(Boolean);
     const newVar: Variable = {
       id: generateId(),
       name: newVarName.trim().replace(/[{}]/g, ""),
@@ -249,10 +249,10 @@ export default function SettingsScreen() {
               autoFocus
             />
 
-            <ThemedText type="small" style={styles.inputLabel}>OPTIONS (comma separated)</ThemedText>
+            <ThemedText type="small" style={styles.inputLabel}>OPTIONS (# separated)</ThemedText>
             <TextInput
               style={[styles.input, { backgroundColor: theme.backgroundDefault, color: theme.text, height: 100 }]}
-              placeholder="Hello, Hi, Greetings, Hey"
+              placeholder="Hello#Hi#Greetings#Hey"
               placeholderTextColor={theme.textSecondary}
               value={newVarOptions}
               onChangeText={setNewVarOptions}
