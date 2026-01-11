@@ -1,5 +1,5 @@
 import React, { useState, useCallback, useMemo, useEffect, useRef } from "react";
-import { View, StyleSheet, TextInput, Pressable, Alert, ScrollView, Platform, Linking } from "react-native";
+import { View, StyleSheet, TextInput, Pressable, Alert, ScrollView, Platform, Linking, Switch } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useNavigation, useRoute, RouteProp } from "@react-navigation/native";
 import { Feather } from "@expo/vector-icons";
@@ -79,6 +79,44 @@ export default function ComposeScreen() {
   // State for step-by-step sending
   const [sendingIndex, setSendingIndex] = useState<number | null>(null);
   const [recipientList, setRecipientList] = useState<Contact[]>([]);
+
+  // Pacing Timer State
+  const [pacingEnabled, setPacingEnabled] = useState(false);
+  const [minPacing, setMinPacing] = useState(10);
+  const [maxPacing, setMaxPacing] = useState(30);
+  const [pacingVibration, setPacingVibration] = useState(false);
+  const [timerSeconds, setTimerSeconds] = useState(0);
+  const [isTimerActive, setIsTimerActive] = useState(false);
+  const timerRef = useRef<NodeJS.Timeout | null>(null);
+
+  const startNewTimer = useCallback(() => {
+    if (!pacingEnabled) return;
+    const randomTime = Math.floor(Math.random() * (maxPacing - minPacing + 1)) + minPacing;
+    setTimerSeconds(randomTime);
+    setIsTimerActive(true);
+    
+    if (timerRef.current) clearInterval(timerRef.current);
+    
+    timerRef.current = setInterval(() => {
+      setTimerSeconds((prev) => {
+        if (prev <= 1) {
+          if (timerRef.current) clearInterval(timerRef.current);
+          setIsTimerActive(false);
+          if (pacingVibration) {
+            Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+          }
+          return 0;
+        }
+        return prev - 1;
+      });
+    }, 1000);
+  }, [pacingEnabled, minPacing, maxPacing, pacingVibration]);
+
+  useEffect(() => {
+    return () => {
+      if (timerRef.current) clearInterval(timerRef.current);
+    };
+  }, []);
 
   useEffect(() => {
     if (route.params?.templateId) {
@@ -223,6 +261,10 @@ export default function ComposeScreen() {
     setSendingIndex(0);
     setSending(true);
     
+    if (pacingEnabled) {
+      startNewTimer();
+    }
+    
     // Open first recipient with first message
     const firstContact = allRecipients[0];
     const firstPersonalized = personalizeMessage(firstContact, messages[0], customVariables);
@@ -237,6 +279,10 @@ export default function ComposeScreen() {
 
     if (nextIndex < totalSteps) {
       setSendingIndex(nextIndex);
+      
+      if (pacingEnabled) {
+        startNewTimer();
+      }
       
       const recipientIdx = Math.floor(nextIndex / messageCount);
       const messageIdx = nextIndex % messageCount;
@@ -327,12 +373,23 @@ export default function ComposeScreen() {
       >
         {sendingIndex !== null && (
           <View style={[styles.sendingStatus, { backgroundColor: theme.primary + '20', borderColor: theme.primary }]}>
-            <ThemedText style={{ color: theme.primary, fontWeight: '600' }}>
-              Sending message {sendingIndex + 1} of {recipientList.length * messageCount}
-            </ThemedText>
-            <ThemedText type="small" style={{ color: theme.textSecondary }}>
-              Recipient {Math.floor(sendingIndex / messageCount) + 1} of {recipientList.length} (Msg { (sendingIndex % messageCount) + 1 }/{messageCount})
-            </ThemedText>
+            <View style={styles.sendingHeader}>
+              <View style={{ flex: 1 }}>
+                <ThemedText style={{ color: theme.primary, fontWeight: '600' }}>
+                  Sending message {sendingIndex + 1} of {recipientList.length * messageCount}
+                </ThemedText>
+                <ThemedText type="small" style={{ color: theme.textSecondary }}>
+                  Recipient {Math.floor(sendingIndex / messageCount) + 1} of {recipientList.length} (Msg { (sendingIndex % messageCount) + 1 }/{messageCount})
+                </ThemedText>
+              </View>
+              {pacingEnabled && (
+                <View style={[styles.timerContainer, !isTimerActive && { backgroundColor: theme.primary }]}>
+                  <ThemedText style={[styles.timerText, !isTimerActive && { color: '#FFFFFF' }]}>
+                    {timerSeconds > 0 ? timerSeconds : "READY"}
+                  </ThemedText>
+                </View>
+              )}
+            </View>
             <Button 
               onPress={handleNextRecipient}
               style={{ marginTop: Spacing.sm }}
@@ -341,6 +398,80 @@ export default function ComposeScreen() {
             </Button>
           </View>
         )}
+
+        <View style={styles.section}>
+          <ThemedText type="small" style={[styles.sectionLabel, { color: theme.textSecondary }]}>
+            SENDING PACER
+          </ThemedText>
+          <View style={[styles.optionRow, { backgroundColor: theme.backgroundDefault }]}>
+            <View style={{ flex: 1 }}>
+              <ThemedText>Enable Timer</ThemedText>
+              <ThemedText type="small" style={{ color: theme.textSecondary }}>
+                Wait random time between messages
+              </ThemedText>
+            </View>
+            <Switch
+              value={pacingEnabled}
+              onValueChange={setPacingEnabled}
+              trackColor={{ true: theme.primary }}
+            />
+          </View>
+          {pacingEnabled && (
+            <>
+              <View style={[styles.optionRow, { backgroundColor: theme.backgroundDefault, marginTop: 1 }]}>
+                <View style={{ flex: 1 }}>
+                  <ThemedText>Timer Range (seconds)</ThemedText>
+                  <ThemedText type="small" style={{ color: theme.textSecondary }}>
+                    From {minPacing} to {maxPacing} sec
+                  </ThemedText>
+                </View>
+                <View style={styles.counterContainer}>
+                  <View style={styles.rangeControl}>
+                    <Pressable 
+                      onPress={() => setMinPacing(Math.max(5, minPacing - 5))}
+                      style={styles.pacingButton}
+                    >
+                      <Feather name="minus" size={16} color={theme.primary} />
+                    </Pressable>
+                    <ThemedText type="small" style={{ width: 25, textAlign: 'center' }}>{minPacing}</ThemedText>
+                    <Pressable 
+                      onPress={() => setMinPacing(Math.min(maxPacing - 5, minPacing + 5))}
+                      style={styles.pacingButton}
+                    >
+                      <Feather name="plus" size={16} color={theme.primary} />
+                    </Pressable>
+                  </View>
+                  <ThemedText type="small" style={{ marginHorizontal: 4 }}>-</ThemedText>
+                  <View style={styles.rangeControl}>
+                    <Pressable 
+                      onPress={() => setMaxPacing(Math.max(minPacing + 5, maxPacing - 5))}
+                      style={styles.pacingButton}
+                    >
+                      <Feather name="minus" size={16} color={theme.primary} />
+                    </Pressable>
+                    <ThemedText type="small" style={{ width: 25, textAlign: 'center' }}>{maxPacing}</ThemedText>
+                    <Pressable 
+                      onPress={() => setMaxPacing(Math.min(120, maxPacing + 5))}
+                      style={styles.pacingButton}
+                    >
+                      <Feather name="plus" size={16} color={theme.primary} />
+                    </Pressable>
+                  </View>
+                </View>
+              </View>
+              <View style={[styles.optionRow, { backgroundColor: theme.backgroundDefault, marginTop: 1 }]}>
+                <View style={{ flex: 1 }}>
+                  <ThemedText>Vibrate when ready</ThemedText>
+                </ThemedText>
+                <Switch
+                  value={pacingVibration}
+                  onValueChange={setPacingVibration}
+                  trackColor={{ true: theme.primary }}
+                />
+              </View>
+            </>
+          )}
+        </View>
 
         <View style={styles.section}>
           <ThemedText type="small" style={[styles.sectionLabel, { color: theme.textSecondary }]}>
@@ -796,10 +927,42 @@ const styles = StyleSheet.create({
     paddingTop: Spacing.lg,
   },
   sendingStatus: {
-    padding: Spacing.md,
+    padding: Spacing.lg,
     borderRadius: BorderRadius.sm,
     borderWidth: 1,
-    gap: Spacing.xs,
+    marginBottom: Spacing.lg,
+  },
+  sendingHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: Spacing.md,
+  },
+  timerContainer: {
+    width: 60,
+    height: 60,
+    borderRadius: 30,
+    borderWidth: 2,
+    borderColor: '#007AFF',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  timerText: {
+    fontSize: 20,
+    fontWeight: '900',
+    color: '#007AFF',
+  },
+  rangeControl: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+  },
+  pacingButton: {
+    width: 24,
+    height: 24,
+    borderRadius: 12,
+    backgroundColor: '#007AFF15',
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   optionRow: {
     flexDirection: "row",
