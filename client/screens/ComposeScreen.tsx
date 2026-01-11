@@ -85,6 +85,7 @@ export default function ComposeScreen() {
   const [minPacing, setMinPacing] = useState(10);
   const [maxPacing, setMaxPacing] = useState(30);
   const [pacingVibration, setPacingVibration] = useState(false);
+  const [autoSendEnabled, setAutoSendEnabled] = useState(false);
   const [timerSeconds, setTimerSeconds] = useState(0);
   const [isTimerActive, setIsTimerActive] = useState(false);
   const timerRef = useRef<NodeJS.Timeout | null>(null);
@@ -104,6 +105,9 @@ export default function ComposeScreen() {
           setIsTimerActive(false);
           if (pacingVibration) {
             Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+          }
+          if (autoSendEnabled) {
+            handleNextRecipient();
           }
           return 0;
         }
@@ -466,6 +470,19 @@ export default function ComposeScreen() {
                 <Switch
                   value={pacingVibration}
                   onValueChange={setPacingVibration}
+                  trackColor={{ true: theme.primary }}
+                />
+              </View>
+              <View style={[styles.optionRow, { backgroundColor: theme.backgroundDefault, marginTop: 1 }]}>
+                <View style={{ flex: 1 }}>
+                  <ThemedText>Auto-Send Mode</ThemedText>
+                  <ThemedText type="small" style={{ color: theme.textSecondary }}>
+                    Automatically trigger "Next" when timer is ready
+                  </ThemedText>
+                </View>
+                <Switch
+                  value={autoSendEnabled}
+                  onValueChange={setAutoSendEnabled}
                   trackColor={{ true: theme.primary }}
                 />
               </View>
