@@ -90,6 +90,9 @@ export default function ComposeScreen() {
   const [isTimerActive, setIsTimerActive] = useState(false);
   const timerRef = useRef<NodeJS.Timeout | null>(null);
 
+  // Ref for auto-send callback to avoid stale closure
+  const autoSendCallbackRef = useRef<(() => void) | null>(null);
+
   const startNewTimer = useCallback(() => {
     if (!pacingEnabled) return;
     const randomTime = Math.floor(Math.random() * (maxPacing - minPacing + 1)) + minPacing;
@@ -106,15 +109,21 @@ export default function ComposeScreen() {
           if (pacingVibration) {
             Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
           }
-          if (autoSendEnabled) {
-            handleNextRecipient();
+          // Auto-send logic: automatically trigger the next message
+          if (autoSendEnabled && autoSendCallbackRef.current) {
+            // Slight delay to ensure UI state is ready
+            setTimeout(() => {
+              if (autoSendCallbackRef.current) {
+                autoSendCallbackRef.current();
+              }
+            }, 500);
           }
           return 0;
         }
         return prev - 1;
       });
     }, 1000);
-  }, [pacingEnabled, minPacing, maxPacing, pacingVibration]);
+  }, [pacingEnabled, minPacing, maxPacing, pacingVibration, autoSendEnabled]);
 
   useEffect(() => {
     return () => {
@@ -275,7 +284,7 @@ export default function ComposeScreen() {
     await openSMSApp(firstContact, firstPersonalized);
   };
 
-  const handleNextRecipient = async () => {
+  const handleNextRecipient = useCallback(async () => {
     if (sendingIndex === null) return;
     
     const nextIndex = sendingIndex + 1;
@@ -316,7 +325,12 @@ export default function ComposeScreen() {
       setSending(false);
       setSendingIndex(null);
     }
-  };
+  }, [sendingIndex, recipientList, messageCount, pacingEnabled, startNewTimer, messages, personalizeMessage, customVariables, openSMSApp, sendMessage, navigation]);
+
+  // Keep the ref updated with the latest callback
+  useEffect(() => {
+    autoSendCallbackRef.current = handleNextRecipient;
+  }, [handleNextRecipient]);
 
   const handleCancel = () => {
     if (sendingIndex !== null) {
