@@ -462,7 +462,7 @@ export default function ComposeScreen() {
               <View style={[styles.optionRow, { backgroundColor: theme.backgroundDefault, marginTop: 1 }]}>
                 <View style={{ flex: 1 }}>
                   <ThemedText>Vibrate when ready</ThemedText>
-                </ThemedText>
+                </View>
                 <Switch
                   value={pacingVibration}
                   onValueChange={setPacingVibration}
