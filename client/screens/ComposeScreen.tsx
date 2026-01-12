@@ -292,7 +292,11 @@ export default function ComposeScreen() {
   const handlePrevRecipient = useCallback(async () => {
     if (sendingIndex === null || sendingIndex <= 0) return;
     
-    const prevIndex = sendingIndex - 1;
+    // In checking mode, we skip message-count steps and go directly to the previous contact
+    const prevIndex = checkingMode 
+      ? Math.max(0, (Math.floor(sendingIndex / messageCount) - 1) * messageCount)
+      : sendingIndex - 1;
+      
     setSendingIndex(prevIndex);
     
     if (pacingEnabled) {
@@ -312,7 +316,11 @@ export default function ComposeScreen() {
   const handleNextRecipient = useCallback(async () => {
     if (sendingIndex === null) return;
     
-    const nextIndex = sendingIndex + 1;
+    // In checking mode, we skip message-count steps and go directly to the next contact
+    const nextIndex = checkingMode
+      ? (Math.floor(sendingIndex / messageCount) + 1) * messageCount
+      : sendingIndex + 1;
+      
     const totalSteps = recipientList.length * messageCount;
 
     if (nextIndex < totalSteps) {
@@ -405,7 +413,7 @@ export default function ComposeScreen() {
           style={({ pressed }) => [styles.headerButton, { opacity: pressed ? 0.6 : 1 }]}
         >
           <ThemedText style={{ color: theme.primary, fontWeight: "600" }}>
-            {sendingIndex !== null ? "Next" : (isScheduled ? "Schedule" : "Send")}
+            {sendingIndex !== null ? (timerSeconds > 0 && pacingEnabled ? `${timerSeconds}s` : "Next") : (isScheduled ? "Schedule" : "Send")}
           </ThemedText>
         </Pressable>
       </View>
