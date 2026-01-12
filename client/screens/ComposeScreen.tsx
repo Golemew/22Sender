@@ -464,6 +464,38 @@ export default function ComposeScreen() {
 
         <View style={styles.section}>
           <ThemedText type="small" style={[styles.sectionLabel, { color: theme.textSecondary }]}>
+            ADVANCED SENDING
+          </ThemedText>
+          <View style={[styles.optionRow, { backgroundColor: theme.backgroundDefault }]}>
+            <View style={{ flex: 1 }}>
+              <ThemedText>Auto-Send Mode</ThemedText>
+              <ThemedText type="small" style={{ color: theme.textSecondary }}>
+                Automatically trigger "Next" when timer is ready
+              </ThemedText>
+            </View>
+            <Switch
+              value={autoSendEnabled}
+              onValueChange={setAutoSendEnabled}
+              trackColor={{ true: theme.primary }}
+            />
+          </View>
+          <View style={[styles.optionRow, { backgroundColor: theme.backgroundDefault, marginTop: 1 }]}>
+            <View style={{ flex: 1 }}>
+              <ThemedText>Checking Mode</ThemedText>
+              <ThemedText type="small" style={{ color: theme.textSecondary }}>
+                Paste number only without skipping contact
+              </ThemedText>
+            </View>
+            <Switch
+              value={checkingMode}
+              onValueChange={setCheckingMode}
+              trackColor={{ true: theme.primary }}
+            />
+          </View>
+        </View>
+
+        <View style={styles.section}>
+          <ThemedText type="small" style={[styles.sectionLabel, { color: theme.textSecondary }]}>
             SENDING PACER
           </ThemedText>
           <View style={[styles.optionRow, { backgroundColor: theme.backgroundDefault }]}>
@@ -529,32 +561,6 @@ export default function ComposeScreen() {
                 <Switch
                   value={pacingVibration}
                   onValueChange={setPacingVibration}
-                  trackColor={{ true: theme.primary }}
-                />
-              </View>
-              <View style={[styles.optionRow, { backgroundColor: theme.backgroundDefault, marginTop: 1 }]}>
-                <View style={{ flex: 1 }}>
-                  <ThemedText>Auto-Send Mode</ThemedText>
-                  <ThemedText type="small" style={{ color: theme.textSecondary }}>
-                    Automatically trigger "Next" when timer is ready
-                  </ThemedText>
-                </View>
-                <Switch
-                  value={autoSendEnabled}
-                  onValueChange={setAutoSendEnabled}
-                  trackColor={{ true: theme.primary }}
-                />
-              </View>
-              <View style={[styles.optionRow, { backgroundColor: theme.backgroundDefault, marginTop: 1 }]}>
-                <View style={{ flex: 1 }}>
-                  <ThemedText>Checking Mode</ThemedText>
-                  <ThemedText type="small" style={{ color: theme.textSecondary }}>
-                    Paste number only without skipping contact
-                  </ThemedText>
-                </View>
-                <Switch
-                  value={checkingMode}
-                  onValueChange={setCheckingMode}
                   trackColor={{ true: theme.primary }}
                 />
               </View>
