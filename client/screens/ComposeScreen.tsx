@@ -289,11 +289,30 @@ export default function ComposeScreen() {
     await openSMSApp(firstContact, firstPersonalized);
   };
 
+  const handlePrevRecipient = useCallback(async () => {
+    if (sendingIndex === null || sendingIndex <= 0) return;
+    
+    const prevIndex = sendingIndex - 1;
+    setSendingIndex(prevIndex);
+    
+    if (pacingEnabled) {
+      startNewTimer();
+    }
+    
+    const recipientIdx = Math.floor(prevIndex / messageCount);
+    const messageIdx = prevIndex % messageCount;
+    
+    const contact = recipientList[recipientIdx];
+    const messageToPersonalize = messages[messageIdx];
+    
+    const personalized = checkingMode ? "" : personalizeMessage(contact, messageToPersonalize, customVariables);
+    await openSMSApp(contact, personalized);
+  }, [sendingIndex, recipientList, messageCount, pacingEnabled, startNewTimer, messages, personalizeMessage, customVariables, openSMSApp, checkingMode]);
+
   const handleNextRecipient = useCallback(async () => {
     if (sendingIndex === null) return;
     
-    // In checking mode, we don't increment the index, we just re-open the current one
-    const nextIndex = checkingMode ? sendingIndex : sendingIndex + 1;
+    const nextIndex = sendingIndex + 1;
     const totalSteps = recipientList.length * messageCount;
 
     if (nextIndex < totalSteps) {
@@ -309,7 +328,6 @@ export default function ComposeScreen() {
       const contact = recipientList[recipientIdx];
       const messageToPersonalize = messages[messageIdx];
       
-      // If checkingMode is on, we send empty message (only number)
       const personalized = checkingMode ? "" : personalizeMessage(contact, messageToPersonalize, customVariables);
       await openSMSApp(contact, personalized);
     } else {
@@ -415,12 +433,24 @@ export default function ComposeScreen() {
                 </View>
               )}
             </View>
-            <Button 
-              onPress={handleNextRecipient}
-              style={{ marginTop: Spacing.sm }}
-            >
-              Next
-            </Button>
+            <View style={styles.sendingActions}>
+              <Pressable 
+                onPress={handlePrevRecipient}
+                disabled={sendingIndex === 0}
+                style={({ pressed }) => [
+                  styles.backButton, 
+                  { backgroundColor: theme.backgroundSecondary, opacity: (pressed || sendingIndex === 0) ? 0.6 : 1 }
+                ]}
+              >
+                <Feather name="chevron-left" size={24} color={theme.text} />
+              </Pressable>
+              <Button 
+                onPress={handleNextRecipient}
+                style={{ flex: 1, marginLeft: Spacing.sm }}
+              >
+                Next
+              </Button>
+            </View>
           </View>
         )}
 
@@ -986,7 +1016,20 @@ const styles = StyleSheet.create({
   sendingHeader: {
     flexDirection: 'row',
     alignItems: 'center',
+    marginBottom: Spacing.sm,
     gap: Spacing.md,
+  },
+  sendingActions: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    marginTop: Spacing.sm,
+  },
+  backButton: {
+    width: 44,
+    height: 44,
+    borderRadius: 22,
+    justifyContent: 'center',
+    alignItems: 'center',
   },
   timerContainer: {
     width: 60,
