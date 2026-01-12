@@ -86,6 +86,7 @@ export default function ComposeScreen() {
   const [maxPacing, setMaxPacing] = useState(30);
   const [pacingVibration, setPacingVibration] = useState(false);
   const [autoSendEnabled, setAutoSendEnabled] = useState(false);
+  const [pasteNumberOnly, setPasteNumberOnly] = useState(false);
   const [timerSeconds, setTimerSeconds] = useState(0);
   const [isTimerActive, setIsTimerActive] = useState(false);
   const timerRef = useRef<NodeJS.Timeout | null>(null);
@@ -225,7 +226,8 @@ export default function ComposeScreen() {
   };
 
   const openSMSApp = async (contact: Contact, personalizedMsg: string) => {
-    const url = `sms:${contact.phone}${Platform.OS === 'ios' ? '&' : '?'}body=${encodeURIComponent(personalizedMsg)}`;
+    const bodyParam = pasteNumberOnly ? "" : `${Platform.OS === 'ios' ? '&' : '?'}body=${encodeURIComponent(personalizedMsg)}`;
+    const url = `sms:${contact.phone}${Platform.OS === 'ios' && !pasteNumberOnly ? '&' : '?'}${bodyParam.replace(/^[&?]/, '')}`;
     
     try {
       const supported = await Linking.canOpenURL(url);
@@ -497,6 +499,19 @@ export default function ComposeScreen() {
                 <Switch
                   value={autoSendEnabled}
                   onValueChange={setAutoSendEnabled}
+                  trackColor={{ true: theme.primary }}
+                />
+              </View>
+              <View style={[styles.optionRow, { backgroundColor: theme.backgroundDefault, marginTop: 1 }]}>
+                <View style={{ flex: 1 }}>
+                  <ThemedText>Paste Number Only</ThemedText>
+                  <ThemedText type="small" style={{ color: theme.textSecondary }}>
+                    Do not include the message body
+                  </ThemedText>
+                </View>
+                <Switch
+                  value={pasteNumberOnly}
+                  onValueChange={setPasteNumberOnly}
                   trackColor={{ true: theme.primary }}
                 />
               </View>
