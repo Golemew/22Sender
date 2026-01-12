@@ -452,12 +452,6 @@ export default function ComposeScreen() {
               >
                 <Feather name="chevron-left" size={24} color={theme.text} />
               </Pressable>
-              <Button 
-                onPress={handleNextRecipient}
-                style={{ flex: 1, marginLeft: Spacing.sm }}
-              >
-                Next
-              </Button>
             </View>
           </View>
         )}
@@ -881,6 +875,29 @@ export default function ComposeScreen() {
           </Button>
         </View>
       </KeyboardAwareScrollViewCompat>
+
+      {sendingIndex !== null && (
+        <ThemedView style={[styles.footerActions, { paddingBottom: insets.bottom + Spacing.md, backgroundColor: theme.backgroundDefault }]}>
+          <View style={styles.footerActionRow}>
+            <Pressable 
+              onPress={handlePrevRecipient}
+              disabled={sendingIndex === 0}
+              style={({ pressed }) => [
+                styles.backButton, 
+                { backgroundColor: theme.backgroundSecondary, opacity: (pressed || sendingIndex === 0) ? 0.6 : 1 }
+              ]}
+            >
+              <Feather name="chevron-left" size={24} color={theme.text} />
+            </Pressable>
+            <Button 
+              onPress={handleNextRecipient}
+              style={{ flex: 1, marginLeft: Spacing.sm }}
+            >
+              {timerSeconds > 0 && pacingEnabled ? `Next (${timerSeconds}s)` : "Next"}
+            </Button>
+          </View>
+        </ThemedView>
+      )}
     </ThemedView>
   );
 }
@@ -1058,6 +1075,21 @@ const styles = StyleSheet.create({
     fontSize: 20,
     fontWeight: '900',
     color: '#007AFF',
+  },
+  footerActions: {
+    paddingHorizontal: Spacing.lg,
+    paddingTop: Spacing.md,
+    borderTopWidth: 1,
+    borderTopColor: 'rgba(0,0,0,0.1)',
+    position: 'absolute',
+    bottom: 0,
+    left: 0,
+    right: 0,
+    zIndex: 100,
+  },
+  footerActionRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
   },
   rangeControl: {
     flexDirection: 'row',
