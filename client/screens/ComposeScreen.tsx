@@ -86,6 +86,7 @@ export default function ComposeScreen() {
   const [maxPacing, setMaxPacing] = useState(30);
   const [pacingVibration, setPacingVibration] = useState(false);
   const [autoSendEnabled, setAutoSendEnabled] = useState(false);
+  const [checkingMode, setCheckingMode] = useState(false);
   const [pasteNumberOnly, setPasteNumberOnly] = useState(false);
   const [timerSeconds, setTimerSeconds] = useState(0);
   const [isTimerActive, setIsTimerActive] = useState(false);
@@ -226,8 +227,10 @@ export default function ComposeScreen() {
   };
 
   const openSMSApp = async (contact: Contact, personalizedMsg: string) => {
-    const bodyParam = pasteNumberOnly ? "" : `${Platform.OS === 'ios' ? '&' : '?'}body=${encodeURIComponent(personalizedMsg)}`;
-    const url = `sms:${contact.phone}${Platform.OS === 'ios' && !pasteNumberOnly ? '&' : '?'}${bodyParam.replace(/^[&?]/, '')}`;
+    // If checkingMode is active or personalizedMsg is empty, we only paste number
+    const isNumberOnly = checkingMode || personalizedMsg === "";
+    const bodyParam = isNumberOnly ? "" : `${Platform.OS === 'ios' ? '&' : '?'}body=${encodeURIComponent(personalizedMsg)}`;
+    const url = `sms:${contact.phone}${Platform.OS === 'ios' && !isNumberOnly ? '&' : '?'}${bodyParam.replace(/^[&?]/, '')}`;
     
     try {
       const supported = await Linking.canOpenURL(url);
@@ -289,7 +292,8 @@ export default function ComposeScreen() {
   const handleNextRecipient = useCallback(async () => {
     if (sendingIndex === null) return;
     
-    const nextIndex = sendingIndex + 1;
+    // In checking mode, we don't increment the index, we just re-open the current one
+    const nextIndex = checkingMode ? sendingIndex : sendingIndex + 1;
     const totalSteps = recipientList.length * messageCount;
 
     if (nextIndex < totalSteps) {
@@ -305,7 +309,8 @@ export default function ComposeScreen() {
       const contact = recipientList[recipientIdx];
       const messageToPersonalize = messages[messageIdx];
       
-      const personalized = personalizeMessage(contact, messageToPersonalize, customVariables);
+      // If checkingMode is on, we send empty message (only number)
+      const personalized = checkingMode ? "" : personalizeMessage(contact, messageToPersonalize, customVariables);
       await openSMSApp(contact, personalized);
     } else {
       // Finished all recipients
@@ -504,14 +509,14 @@ export default function ComposeScreen() {
               </View>
               <View style={[styles.optionRow, { backgroundColor: theme.backgroundDefault, marginTop: 1 }]}>
                 <View style={{ flex: 1 }}>
-                  <ThemedText>Paste Number Only</ThemedText>
+                  <ThemedText>Checking Mode</ThemedText>
                   <ThemedText type="small" style={{ color: theme.textSecondary }}>
-                    Do not include the message body
+                    Paste number only without skipping contact
                   </ThemedText>
                 </View>
                 <Switch
-                  value={pasteNumberOnly}
-                  onValueChange={setPasteNumberOnly}
+                  value={checkingMode}
+                  onValueChange={setCheckingMode}
                   trackColor={{ true: theme.primary }}
                 />
               </View>
