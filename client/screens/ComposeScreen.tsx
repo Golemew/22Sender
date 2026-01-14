@@ -294,7 +294,9 @@ export default function ComposeScreen() {
 
   const handlePrevRecipient = useCallback(async () => {
     if (sendingIndex === null || sendingIndex <= 0) return;
-    const prevIndex = sendingIndex - 1;
+    const prevIndex = checkingMode 
+      ? Math.max(0, sendingIndex - messageCount)
+      : sendingIndex - 1;
     setSendingIndex(prevIndex);
     if (pacingEnabled) startNewTimer();
     const recipientIdx = Math.floor(prevIndex / messageCount);
@@ -302,11 +304,13 @@ export default function ComposeScreen() {
     const contact = recipientList[recipientIdx];
     const personalized = personalizeMessage(contact, messages[messageIdx], customVariables);
     await openSMSApp(contact, personalized);
-  }, [sendingIndex, recipientList, messageCount, pacingEnabled, startNewTimer, messages, personalizeMessage, customVariables, openSMSApp]);
+  }, [sendingIndex, recipientList, messageCount, pacingEnabled, startNewTimer, messages, personalizeMessage, customVariables, openSMSApp, checkingMode]);
 
   const handleNextRecipient = useCallback(async () => {
     if (sendingIndex === null) return;
-    const nextIndex = sendingIndex + 1;
+    const nextIndex = checkingMode
+      ? sendingIndex + messageCount
+      : sendingIndex + 1;
     const totalSteps = recipientList.length * messageCount;
 
     if (nextIndex < totalSteps) {
