@@ -265,10 +265,12 @@ export default function ComposeScreen() {
   };
 
   const openSMSApp = async (contact: Contact, personalizedMsg: string) => {
+    // Ensure we are using the phone number, not the contact name/id
+    const phoneNumber = contact.phone || "";
     // If checkingMode is active or personalizedMsg is empty, we only paste number
     const isNumberOnly = checkingMode || personalizedMsg === "";
     const bodyParam = isNumberOnly ? "" : `${Platform.OS === 'ios' ? '&' : '?'}body=${encodeURIComponent(personalizedMsg)}`;
-    const url = `sms:${contact.phone}${Platform.OS === 'ios' && !isNumberOnly ? '&' : '?'}${bodyParam.replace(/^[&?]/, '')}`;
+    const url = `sms:${phoneNumber}${Platform.OS === 'ios' && !isNumberOnly ? '&' : '?'}${bodyParam.replace(/^[&?]/, '')}`;
     
     try {
       const supported = await Linking.canOpenURL(url);
@@ -347,6 +349,7 @@ export default function ComposeScreen() {
     const contact = recipientList[recipientIdx];
     const messageToPersonalize = messages[messageIdx];
     
+    // In checking mode, we send empty message (only number)
     const personalized = checkingMode ? "" : personalizeMessage(contact, messageToPersonalize, customVariables);
     await openSMSApp(contact, personalized);
   }, [sendingIndex, recipientList, messageCount, pacingEnabled, startNewTimer, messages, personalizeMessage, customVariables, openSMSApp, checkingMode]);
@@ -374,6 +377,7 @@ export default function ComposeScreen() {
       const contact = recipientList[recipientIdx];
       const messageToPersonalize = messages[messageIdx];
       
+      // In checking mode, we send empty message (only number)
       const personalized = checkingMode ? "" : personalizeMessage(contact, messageToPersonalize, customVariables);
       await openSMSApp(contact, personalized);
     } else {
