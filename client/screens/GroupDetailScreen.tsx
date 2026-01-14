@@ -111,12 +111,14 @@ export default function GroupDetailScreen() {
     setIsEditing(false);
   };
 
-  const handleToggleMember = (contactId: string) => {
+  const handleToggleMember = async (contactId: string) => {
     if (!group) return;
-    const newMemberIds = group.memberIds.includes(contactId)
+    const isMember = group.memberIds.includes(contactId);
+    const newMemberIds = isMember
       ? group.memberIds.filter((id) => id !== contactId)
       : [...group.memberIds, contactId];
-    updateGroup(group.id, { memberIds: newMemberIds });
+    
+    await updateGroup(group.id, { memberIds: newMemberIds });
   };
 
   const handlePasteSubmit = async () => {

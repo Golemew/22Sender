@@ -40,28 +40,38 @@ export function useGroups() {
 
   const addMembersToGroup = useCallback(
     async (groupId: string, newContactIds: string[]) => {
-      const updated = groups.map((g) => {
-        if (g.id === groupId) {
-          const combinedMemberIds = Array.from(new Set([...g.memberIds, ...newContactIds]));
-          return { ...g, memberIds: combinedMemberIds };
-        }
-        return g;
+      let updatedGroups: Group[] = [];
+      setGroups((prev) => {
+        updatedGroups = prev.map((g) => {
+          if (g.id === groupId) {
+            const combinedMemberIds = Array.from(new Set([...g.memberIds, ...newContactIds]));
+            return { ...g, memberIds: combinedMemberIds };
+          }
+          return g;
+        });
+        return updatedGroups;
       });
-      setGroups(updated);
-      await saveGroups(updated);
+      if (updatedGroups.length > 0) {
+        await saveGroups(updatedGroups);
+      }
     },
-    [groups]
+    []
   );
 
   const updateGroup = useCallback(
     async (id: string, updates: Partial<Group>) => {
-      const updated = groups.map((g) =>
-        g.id === id ? { ...g, ...updates } : g
-      );
-      setGroups(updated);
-      await saveGroups(updated);
+      let updatedGroups: Group[] = [];
+      setGroups((prev) => {
+        updatedGroups = prev.map((g) =>
+          g.id === id ? { ...g, ...updates } : g
+        );
+        return updatedGroups;
+      });
+      if (updatedGroups.length > 0) {
+        await saveGroups(updatedGroups);
+      }
     },
-    [groups]
+    []
   );
 
   const deleteGroup = useCallback(
