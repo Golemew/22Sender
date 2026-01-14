@@ -142,13 +142,13 @@ export default function ComposeScreen() {
     }
   }, [route.params?.templateId, templates, activeMessageIndex]);
 
+  const [syncIndices, setSyncIndices] = useState<Record<string, number>>({});
+
   const personalizeMessage = useCallback((contact: Contact, msg: string, variablesList: Variable[]) => {
     if (checkingMode) return "";
     let personalized = msg
       .replace(/{first_name}/g, contact.firstName)
       .replace(/{last_name}/g, contact.lastName);
-
-    const chosenIndices: Record<string, number> = {};
 
     variablesList.forEach(v => {
       const regex = new RegExp(`\\{${v.name}:(\\d+)\\}`, 'gi');
@@ -158,13 +158,8 @@ export default function ComposeScreen() {
       });
     });
 
-    const syncPattern = /\{sync:([^}:]+)\}/gi;
-    personalized = personalized.replace(syncPattern, (match, syncId) => {
-      if (chosenIndices[syncId] === undefined) {
-        chosenIndices[syncId] = Math.floor(Math.random() * 10);
-      }
-      return match; 
-    });
+    const currentSyncIndices: Record<string, number> = { ...syncIndices };
+    let changed = false;
 
     variablesList.forEach(v => {
       const normalRegex = new RegExp(`\\{${v.name}\\}`, 'gi');
@@ -174,13 +169,18 @@ export default function ComposeScreen() {
 
       const syncRegex = new RegExp(`\\{${v.name}:sync:([^}]+)\\}`, 'gi');
       personalized = personalized.replace(syncRegex, (match, syncId) => {
-        if (chosenIndices[syncId] === undefined) {
-          chosenIndices[syncId] = Math.floor(Math.random() * v.options.length);
+        if (currentSyncIndices[syncId] === undefined) {
+          currentSyncIndices[syncId] = Math.floor(Math.random() * 100);
+          changed = true;
         }
-        const idx = chosenIndices[syncId] % v.options.length;
+        const idx = currentSyncIndices[syncId] % v.options.length;
         return v.options[idx] || "";
       });
     });
+
+    if (changed) {
+      setSyncIndices(currentSyncIndices);
+    }
 
     if (contact.variables) {
       Object.entries(contact.variables).forEach(([key, value]) => {
@@ -190,7 +190,7 @@ export default function ComposeScreen() {
     }
 
     return personalized;
-  }, [checkingMode]);
+  }, [checkingMode, syncIndices]);
 
   const allRecipients = useMemo(() => {
     const contactSet = new Set(selectedContacts.map(c => c.id));
