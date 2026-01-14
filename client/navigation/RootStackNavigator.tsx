@@ -31,7 +31,6 @@ export default function RootStackNavigator() {
         name="Compose"
         component={ComposeScreen}
         options={{
-          presentation: "modal",
           headerShown: false,
         }}
       />
