@@ -387,6 +387,30 @@ export default function ComposeScreen() {
           </View>
         )}
 
+        {sendingIndex !== null && (
+          <View style={styles.section}>
+            <ThemedText type="small" style={[styles.sectionLabel, { color: theme.textSecondary }]}>LIVE SETTINGS</ThemedText>
+            <View style={[styles.optionRow, { backgroundColor: theme.backgroundDefault }]}>
+              <View style={{ flex: 1 }}>
+                <ThemedText>Auto-Send Mode</ThemedText>
+              </View>
+              <Switch value={autoSendEnabled} onValueChange={setAutoSendEnabled} trackColor={{ true: theme.primary }} />
+            </View>
+            <View style={[styles.optionRow, { backgroundColor: theme.backgroundDefault, marginTop: 1 }]}>
+              <View style={{ flex: 1 }}>
+                <ThemedText>Checking Mode</ThemedText>
+              </View>
+              <Switch value={checkingMode} onValueChange={setCheckingMode} trackColor={{ true: theme.primary }} />
+            </View>
+            <View style={[styles.optionRow, { backgroundColor: theme.backgroundDefault, marginTop: 1 }]}>
+              <View style={{ flex: 1 }}>
+                <ThemedText>Timer Pacer</ThemedText>
+              </View>
+              <Switch value={pacingEnabled} onValueChange={setPacingEnabled} trackColor={{ true: theme.primary }} />
+            </View>
+          </View>
+        )}
+
         {sendingIndex === null && (
           <>
             <View style={styles.section}>
