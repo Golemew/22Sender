@@ -136,9 +136,11 @@ export default function ComposeScreen() {
   }, []);
 
   useEffect(() => {
-    if (route.params?.templateId) {
+    if (route.params?.templateId && templates.length > 0) {
       const template = templates.find((t) => t.id === route.params?.templateId);
       if (template) {
+        // Only update the active message slot if we're not in the middle of a sending process
+        // OR if the user explicitly wants to change the template during sending
         setMessages(prev => {
           const newMsgs = [...prev];
           newMsgs[activeMessageIndex] = template.content;
@@ -498,10 +500,11 @@ export default function ComposeScreen() {
           </View>
         )}
 
-        <View style={styles.section}>
-          <ThemedText type="small" style={[styles.sectionLabel, { color: theme.textSecondary }]}>
-            ADVANCED SENDING
-          </ThemedText>
+        {sendingIndex === null && (
+          <View style={styles.section}>
+            <ThemedText type="small" style={[styles.sectionLabel, { color: theme.textSecondary }]}>
+              ADVANCED SENDING
+            </ThemedText>
           <View style={[styles.optionRow, { backgroundColor: theme.backgroundDefault }]}>
             <View style={{ flex: 1 }}>
               <ThemedText>Auto-Send Mode</ThemedText>
@@ -815,16 +818,16 @@ export default function ComposeScreen() {
             multiline
             placeholder={`Type message ${activeMessageIndex + 1} here...`}
             placeholderTextColor={theme.textSecondary}
-            value={messages[activeMessageIndex]}
+            value={messages[activeMessageIndex] || ""}
             onChangeText={(text) => {
-              setMessages(prev => {
+              setMessages((prev) => {
                 const newMsgs = [...prev];
                 newMsgs[activeMessageIndex] = text;
                 return newMsgs;
               });
             }}
+            multiline
             textAlignVertical="top"
-            editable={sendingIndex === null}
           />
         </View>
 

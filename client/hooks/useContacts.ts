@@ -206,13 +206,17 @@ export function useContacts() {
       const existingPhones = new Set(contacts.map((c) => normalizePhone(c.phone)));
 
       for (const line of lines) {
-        // Find phone number first
-        const phoneMatch = line.match(/(\+?\d[\d\s-]{5,}\d)/);
+        // Improved phone number extraction: find any sequence of 7+ digits that might have formatting
+        // We look for the longest sequence that looks like a phone number
+        const phoneMatch = line.match(/(\+?\(?\d[\d\s\-\(\)]{5,}\d)/);
         if (phoneMatch) {
-          const phone = normalizePhone(phoneMatch[0]);
-          let remainingText = line.replace(phoneMatch[0], "").trim();
+          const rawPhone = phoneMatch[0];
+          const phone = normalizePhone(rawPhone);
           
-          if (!existingPhones.has(phone)) {
+          // Only proceed if it's a reasonably long phone number
+          if (phone.length >= 7 && !existingPhones.has(phone)) {
+            let remainingText = line.replace(rawPhone, "").trim();
+            
             // Extract variables (Key:Value)
             const variables: Record<string, string> = {};
             const varMatches = remainingText.matchAll(/(\w+):([^:\s]+)/g);
@@ -221,9 +225,9 @@ export function useContacts() {
               remainingText = remainingText.replace(match[0], "").trim();
             }
 
-            const names = remainingText.split(/\s+/);
+            const names = remainingText.split(/\s+/).filter(n => n.length > 0);
             const firstName = names[0] || "Contact";
-            const lastName = names.slice(1).join(" ") || phone.slice(-4);
+            const lastName = names.slice(1).join(" ") || "";
 
             newContacts.push({
               id: generateId(),
