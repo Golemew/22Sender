@@ -189,7 +189,8 @@ export default function ComposeScreen() {
       });
     }
 
-    return personalized;
+    // FINAL CHECK: If checking mode is on, return empty string regardless of personalization result
+    return checkingMode ? "" : personalized;
   }, [checkingMode, syncIndices]);
 
   const allRecipients = useMemo(() => {
