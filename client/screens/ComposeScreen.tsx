@@ -5,6 +5,7 @@ import { useNavigation, useRoute, RouteProp } from "@react-navigation/native";
 import { Feather } from "@expo/vector-icons";
 import * as Haptics from "expo-haptics";
 import DateTimePicker from "@react-native-community/datetimepicker";
+import { useKeepAwake } from 'expo-keep-awake';
 
 import { ThemedText } from "@/components/ThemedText";
 import { ThemedView } from "@/components/ThemedView";
@@ -33,6 +34,7 @@ const variables = [
 export default function ComposeScreen() {
   const insets = useSafeAreaInsets();
   const { theme, isDark } = useTheme();
+  useKeepAwake();
   const navigation = useNavigation();
   const route = useRoute<RouteProps>();
   const { contacts } = useContacts();
@@ -151,16 +153,52 @@ export default function ComposeScreen() {
       .replace(/{first_name}/g, contact.firstName)
       .replace(/{last_name}/g, contact.lastName);
 
-    // 1. Process custom defined variables with random options
+    // Track chosen indices to synchronize variables
+    const chosenIndices: Record<string, number> = {};
+
+    // 1. Process explicit index variables like {variable_name:1}
     variablesList.forEach(v => {
-      const regex = new RegExp(`\\{${v.name}\\}`, 'gi');
-      // Use replace with a function to pick a NEW random option for every occurrence
-      personalized = personalized.replace(regex, () => {
-        return v.options[Math.floor(Math.random() * v.options.length)] || "";
+      const regex = new RegExp(`\\{${v.name}:(\\d+)\\}`, 'gi');
+      personalized = personalized.replace(regex, (match, indexStr) => {
+        const idx = parseInt(indexStr) - 1; // 1-indexed to 0-indexed
+        return v.options[idx] || "";
       });
     });
 
-    // 2. Process contact-specific variables
+    // 2. Process synchronized random variables
+    // First pass: find all unique variable names that are used without an index
+    const syncPattern = /\{sync:([^}:]+)\}/gi;
+    personalized = personalized.replace(syncPattern, (match, syncId) => {
+      // If we haven't picked an index for this syncId yet, pick one
+      if (chosenIndices[syncId] === undefined) {
+        // We'll use the first variable encountered to determine the max range
+        // This is a bit arbitrary but works if variables are designed to match
+        chosenIndices[syncId] = Math.floor(Math.random() * 10); // Default range
+      }
+      return match; 
+    });
+
+    // 3. Process normal variables and synchronized ones
+    variablesList.forEach(v => {
+      // Handle {variable_name} - normal random
+      const normalRegex = new RegExp(`\\{${v.name}\\}`, 'gi');
+      personalized = personalized.replace(normalRegex, () => {
+        return v.options[Math.floor(Math.random() * v.options.length)] || "";
+      });
+
+      // Handle {variable_name:sync:ID} - synchronized across different variables
+      const syncRegex = new RegExp(`\\{${v.name}:sync:([^}]+)\\}`, 'gi');
+      personalized = personalized.replace(syncRegex, (match, syncId) => {
+        if (chosenIndices[syncId] === undefined) {
+          chosenIndices[syncId] = Math.floor(Math.random() * v.options.length);
+        }
+        // Ensure index is within bounds for this specific variable
+        const idx = chosenIndices[syncId] % v.options.length;
+        return v.options[idx] || "";
+      });
+    });
+
+    // 4. Process contact-specific variables
     if (contact.variables) {
       Object.entries(contact.variables).forEach(([key, value]) => {
         const regex = new RegExp(`\\{${key}\\}`, 'gi');
