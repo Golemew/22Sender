@@ -111,6 +111,14 @@ export default function GroupDetailScreen() {
     setIsEditing(false);
   };
 
+  const handleToggleAllMembers = async () => {
+    if (!group) return;
+    const allContactIds = contacts.map(c => c.id);
+    const areAllSelected = allContactIds.length > 0 && allContactIds.every(id => group.memberIds.includes(id));
+    const newMemberIds = areAllSelected ? [] : allContactIds;
+    await updateGroup(group.id, { memberIds: newMemberIds });
+  };
+
   const handleToggleMember = async (contactId: string) => {
     if (!group) return;
     const isMember = group.memberIds.includes(contactId);
@@ -245,6 +253,27 @@ export default function GroupDetailScreen() {
 
           {showMemberPicker ? (
             <View style={[styles.memberPicker, { backgroundColor: theme.backgroundDefault }]}>
+              {contacts.length > 0 && (
+                <Pressable
+                  onPress={handleToggleAllMembers}
+                  style={({ pressed }) => [
+                    styles.memberPickerRow,
+                    { opacity: pressed ? 0.7 : 1, borderBottomWidth: 1, borderBottomColor: theme.separator, marginBottom: Spacing.xs },
+                  ]}
+                >
+                  <View style={styles.memberPickerContent}>
+                    <View style={[styles.memberAvatar, { backgroundColor: theme.textSecondary }]}>
+                      <Feather name="users" size={16} color="#FFFFFF" />
+                    </View>
+                    <ThemedText style={{ fontWeight: "600" }}>Select All Contacts</ThemedText>
+                  </View>
+                  <Feather
+                    name={contacts.every(c => group.memberIds.includes(c.id)) ? "check-circle" : "circle"}
+                    size={22}
+                    color={contacts.every(c => group.memberIds.includes(c.id)) ? theme.primary : theme.textSecondary}
+                  />
+                </Pressable>
+              )}
               {contacts.map((contact) => {
                 const isMember = group.memberIds.includes(contact.id);
                 return (
