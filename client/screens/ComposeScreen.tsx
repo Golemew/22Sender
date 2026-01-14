@@ -388,38 +388,200 @@ export default function ComposeScreen() {
         )}
 
         {sendingIndex === null && (
-          <View style={styles.section}>
-            <ThemedText type="small" style={[styles.sectionLabel, { color: theme.textSecondary }]}>ADVANCED SENDING</ThemedText>
-            <View style={[styles.optionRow, { backgroundColor: theme.backgroundDefault }]}>
-              <View style={{ flex: 1 }}>
-                <ThemedText>Auto-Send Mode</ThemedText>
-                <ThemedText type="small" style={{ color: theme.textSecondary }}>Trigger "Next" when timer is ready</ThemedText>
-              </View>
-              <Switch value={autoSendEnabled} onValueChange={setAutoSendEnabled} trackColor={{ true: theme.primary }} />
-            </View>
-            <View style={[styles.optionRow, { backgroundColor: theme.backgroundDefault, marginTop: 1 }]}>
-              <View style={{ flex: 1 }}>
-                <ThemedText>Checking Mode</ThemedText>
-                <ThemedText type="small" style={{ color: theme.textSecondary }}>Paste number only</ThemedText>
-              </View>
-              <Switch value={checkingMode} onValueChange={setCheckingMode} trackColor={{ true: theme.primary }} />
-            </View>
-          </View>
-        )}
+          <>
+            <View style={styles.section}>
+              <ThemedText type="small" style={[styles.sectionLabel, { color: theme.textSecondary }]}>RECIPIENTS</ThemedText>
+              <Pressable 
+                onPress={() => setShowRecipientPicker(!showRecipientPicker)}
+                style={[styles.optionRow, { backgroundColor: theme.backgroundDefault }]}
+              >
+                <Feather name="users" size={20} color={theme.primary} />
+                <View style={{ flex: 1, marginLeft: Spacing.sm }}>
+                  <ThemedText>{allRecipients.length > 0 ? `${allRecipients.length} recipients selected` : "Select recipients or groups"}</ThemedText>
+                </View>
+                <Feather name={showRecipientPicker ? "chevron-up" : "chevron-down"} size={20} color={theme.textSecondary} />
+              </Pressable>
 
-        {sendingIndex === null && (
-          <View style={styles.section}>
-            <ThemedText type="small" style={[styles.sectionLabel, { color: theme.textSecondary }]}>SENDING PACER</ThemedText>
-            <View style={[styles.optionRow, { backgroundColor: theme.backgroundDefault }]}>
-              <View style={{ flex: 1 }}><ThemedText>Enable Timer</ThemedText></View>
-              <Switch value={pacingEnabled} onValueChange={setPacingEnabled} trackColor={{ true: theme.primary }} />
+              {showRecipientPicker && (
+                <View style={styles.pickerContainer}>
+                  <View style={styles.segmentControl}>
+                    <Pressable 
+                      onPress={() => setPickerSegment("contacts")}
+                      style={[styles.segment, pickerSegment === "contacts" && { backgroundColor: theme.backgroundSecondary }]}
+                    >
+                      <ThemedText style={pickerSegment === "contacts" ? { fontWeight: "600" } : { color: theme.textSecondary }}>Contacts</ThemedText>
+                    </Pressable>
+                    <Pressable 
+                      onPress={() => setPickerSegment("groups")}
+                      style={[styles.segment, pickerSegment === "groups" && { backgroundColor: theme.backgroundSecondary }]}
+                    >
+                      <ThemedText style={pickerSegment === "groups" ? { fontWeight: "600" } : { color: theme.textSecondary }}>Groups</ThemedText>
+                    </Pressable>
+                  </View>
+
+                  <ScrollView style={{ maxHeight: 200 }}>
+                    {pickerSegment === "contacts" ? (
+                      contacts.map(contact => (
+                        <Pressable 
+                          key={contact.id}
+                          onPress={() => handleToggleContact(contact)}
+                          style={styles.pickerItem}
+                        >
+                          <ThemedText>{contact.firstName} {contact.lastName}</ThemedText>
+                          {selectedContacts.find(c => c.id === contact.id) && <Feather name="check" size={18} color={theme.primary} />}
+                        </Pressable>
+                      ))
+                    ) : (
+                      groups.map(group => (
+                        <Pressable 
+                          key={group.id}
+                          onPress={() => handleToggleGroup(group.id)}
+                          style={styles.pickerItem}
+                        >
+                          <ThemedText>{group.name} ({group.memberIds.length})</ThemedText>
+                          {selectedGroupIds.includes(group.id) && <Feather name="check" size={18} color={theme.primary} />}
+                        </Pressable>
+                      ))
+                    )}
+                  </ScrollView>
+                </View>
+              )}
             </View>
-            {pacingEnabled && (
-              <View style={[styles.optionRow, { backgroundColor: theme.backgroundDefault, marginTop: 1 }]}>
-                <ThemedText type="small" style={{ color: theme.textSecondary }}>{minPacing}-{maxPacing} sec</ThemedText>
+
+            <View style={styles.section}>
+              <ThemedText type="small" style={[styles.sectionLabel, { color: theme.textSecondary }]}>SCHEDULING</ThemedText>
+              <View style={[styles.optionRow, { backgroundColor: theme.backgroundDefault }]}>
+                <Feather name="calendar" size={20} color={theme.primary} />
+                <View style={{ flex: 1, marginLeft: Spacing.sm }}>
+                  <ThemedText>Schedule for later</ThemedText>
+                </View>
+                <Switch value={isScheduled} onValueChange={setIsScheduled} trackColor={{ true: theme.primary }} />
               </View>
-            )}
-          </View>
+
+              {isScheduled && (
+                <View style={styles.datePickerContainer}>
+                  <Pressable onPress={() => setShowDatePicker(true)} style={styles.dateButton}>
+                    <ThemedText>{scheduledDate.toLocaleDateString()}</ThemedText>
+                  </Pressable>
+                  <Pressable onPress={() => setShowTimePicker(true)} style={styles.dateButton}>
+                    <ThemedText>{scheduledDate.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}</ThemedText>
+                  </Pressable>
+                </View>
+              )}
+
+              {showDatePicker && (
+                <DateTimePicker
+                  value={scheduledDate}
+                  mode="date"
+                  onChange={(event, date) => {
+                    setShowDatePicker(false);
+                    if (date) setScheduledDate(date);
+                  }}
+                />
+              )}
+              {showTimePicker && (
+                <DateTimePicker
+                  value={scheduledDate}
+                  mode="time"
+                  onChange={(event, date) => {
+                    setShowTimePicker(false);
+                    if (date) setScheduledDate(date);
+                  }}
+                />
+              )}
+            </View>
+
+            <View style={styles.section}>
+              <ThemedText type="small" style={[styles.sectionLabel, { color: theme.textSecondary }]}>MESSAGE SETTINGS</ThemedText>
+              <View style={[styles.optionRow, { backgroundColor: theme.backgroundDefault }]}>
+                <View style={{ flex: 1 }}>
+                  <ThemedText>Number of messages</ThemedText>
+                  <ThemedText type="small" style={{ color: theme.textSecondary }}>Messages per recipient</ThemedText>
+                </View>
+                <View style={styles.countControl}>
+                  <Pressable onPress={() => setMessageCount(Math.max(1, messageCount - 1))} style={styles.countButton}>
+                    <Feather name="minus" size={16} color={theme.text} />
+                  </Pressable>
+                  <ThemedText style={styles.countText}>{messageCount}</ThemedText>
+                  <Pressable onPress={() => setMessageCount(messageCount + 1)} style={styles.countButton}>
+                    <Feather name="plus" size={16} color={theme.text} />
+                  </Pressable>
+                </View>
+              </View>
+
+              {messageCount > 1 && (
+                <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.messageTabs}>
+                  {Array.from({ length: messageCount }).map((_, i) => (
+                    <Pressable 
+                      key={i}
+                      onPress={() => setActiveMessageIndex(i)}
+                      style={[styles.messageTab, activeMessageIndex === i && { backgroundColor: theme.primary }]}
+                    >
+                      <ThemedText style={activeMessageIndex === i ? { color: '#FFF' } : { color: theme.textSecondary }}>Msg {i + 1}</ThemedText>
+                    </Pressable>
+                  ))}
+                </ScrollView>
+              )}
+            </View>
+
+            <View style={styles.section}>
+              <ThemedText type="small" style={[styles.sectionLabel, { color: theme.textSecondary }]}>ADVANCED SENDING</ThemedText>
+              <View style={[styles.optionRow, { backgroundColor: theme.backgroundDefault }]}>
+                <View style={{ flex: 1 }}>
+                  <ThemedText>Auto-Send Mode</ThemedText>
+                  <ThemedText type="small" style={{ color: theme.textSecondary }}>Trigger "Next" when timer is ready</ThemedText>
+                </View>
+                <Switch value={autoSendEnabled} onValueChange={setAutoSendEnabled} trackColor={{ true: theme.primary }} />
+              </View>
+              <View style={[styles.optionRow, { backgroundColor: theme.backgroundDefault, marginTop: 1 }]}>
+                <View style={{ flex: 1 }}>
+                  <ThemedText>Checking Mode</ThemedText>
+                  <ThemedText type="small" style={{ color: theme.textSecondary }}>Paste number only</ThemedText>
+                </View>
+                <Switch value={checkingMode} onValueChange={setCheckingMode} trackColor={{ true: theme.primary }} />
+              </View>
+            </View>
+
+            <View style={styles.section}>
+              <ThemedText type="small" style={[styles.sectionLabel, { color: theme.textSecondary }]}>SENDING PACER</ThemedText>
+              <View style={[styles.optionRow, { backgroundColor: theme.backgroundDefault }]}>
+                <View style={{ flex: 1 }}><ThemedText>Enable Timer</ThemedText></View>
+                <Switch value={pacingEnabled} onValueChange={setPacingEnabled} trackColor={{ true: theme.primary }} />
+              </View>
+              {pacingEnabled && (
+                <>
+                  <View style={[styles.optionRow, { backgroundColor: theme.backgroundDefault, marginTop: 1 }]}>
+                    <View style={{ flex: 1 }}>
+                      <ThemedText>Min Pacing (seconds)</ThemedText>
+                    </View>
+                    <TextInput 
+                      value={minPacing.toString()} 
+                      onChangeText={t => setMinPacing(parseInt(t) || 0)}
+                      keyboardType="numeric"
+                      style={[styles.numericInput, { color: theme.text }]}
+                    />
+                  </View>
+                  <View style={[styles.optionRow, { backgroundColor: theme.backgroundDefault, marginTop: 1 }]}>
+                    <View style={{ flex: 1 }}>
+                      <ThemedText>Max Pacing (seconds)</ThemedText>
+                    </View>
+                    <TextInput 
+                      value={maxPacing.toString()} 
+                      onChangeText={t => setMaxPacing(parseInt(t) || 0)}
+                      keyboardType="numeric"
+                      style={[styles.numericInput, { color: theme.text }]}
+                    />
+                  </View>
+                  <View style={[styles.optionRow, { backgroundColor: theme.backgroundDefault, marginTop: 1 }]}>
+                    <View style={{ flex: 1 }}>
+                      <ThemedText>Haptic Feedback</ThemedText>
+                    </View>
+                    <Switch value={pacingVibration} onValueChange={setPacingVibration} trackColor={{ true: theme.primary }} />
+                  </View>
+                </>
+              )}
+            </View>
+          </>
         )}
 
         <View style={styles.section}>
@@ -443,9 +605,20 @@ export default function ComposeScreen() {
           />
         </View>
 
+        {sendingIndex === null && allRecipients.length > 0 && (
+          <View style={styles.section}>
+            <ThemedText type="small" style={[styles.sectionLabel, { color: theme.textSecondary }]}>PREVIEW</ThemedText>
+            <PreviewCard 
+              contact={allRecipients[0]}
+              message={messages[activeMessageIndex] || ""}
+              personalize={(c, m) => personalizeMessage(c, m, customVariables)}
+            />
+          </View>
+        )}
+
         <View style={styles.sendButtonContainer}>
           <Button onPress={sendingIndex === null ? handleSend : handleNextRecipient} disabled={sending && sendingIndex === null}>
-            {sendingIndex !== null ? `Next (${sendingIndex + 1}/${recipientList.length})` : "Start Sending"}
+            {sendingIndex !== null ? `Next (${sendingIndex + 1}/${recipientList.length * messageCount})` : "Start Sending"}
           </Button>
         </View>
       </KeyboardAwareScrollViewCompat>
@@ -485,4 +658,16 @@ const styles = StyleSheet.create({
   footerActionRow: { flexDirection: "row", alignItems: "center" },
   backButton: { width: 50, height: 50, borderRadius: 25, alignItems: "center", justifyContent: "center" },
   sendButtonContainer: { marginTop: Spacing.md },
+  pickerContainer: { padding: Spacing.sm, borderRadius: BorderRadius.sm, backgroundColor: 'rgba(0,0,0,0.05)', marginTop: 4 },
+  segmentControl: { flexDirection: 'row', marginBottom: Spacing.sm, gap: 4 },
+  segment: { flex: 1, padding: 8, borderRadius: 8, alignItems: 'center' },
+  pickerItem: { flexDirection: 'row', justifyContent: 'space-between', padding: 12, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: 'rgba(0,0,0,0.1)' },
+  datePickerContainer: { flexDirection: 'row', gap: 8, marginTop: 4 },
+  dateButton: { flex: 1, padding: 12, borderRadius: 8, backgroundColor: 'rgba(0,0,0,0.05)', alignItems: 'center' },
+  countControl: { flexDirection: 'row', alignItems: 'center', gap: 12 },
+  countButton: { width: 32, height: 32, borderRadius: 16, backgroundColor: 'rgba(0,0,0,0.1)', alignItems: 'center', justifyContent: 'center' },
+  countText: { fontSize: 18, fontWeight: '600', minWidth: 20, textAlign: 'center' },
+  messageTabs: { flexDirection: 'row', marginTop: 4 },
+  messageTab: { paddingHorizontal: 16, paddingVertical: 8, borderRadius: 20, marginRight: 8, backgroundColor: 'rgba(0,0,0,0.05)' },
+  numericInput: { width: 60, padding: 8, borderRadius: 8, backgroundColor: 'rgba(0,0,0,0.05)', textAlign: 'center' },
 });

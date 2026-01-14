@@ -10,10 +10,12 @@ import { Contact } from "@/types";
 interface PreviewCardProps {
   contact: Contact;
   message: string;
+  personalize?: (contact: Contact, message: string) => string;
 }
 
-export function PreviewCard({ contact, message }: PreviewCardProps) {
+export function PreviewCard({ contact, message, personalize }: PreviewCardProps) {
   const { theme } = useTheme();
+  const displayMessage = personalize ? personalize(contact, message) : message;
 
   return (
     <View style={[styles.card, { backgroundColor: theme.backgroundDefault }]}>
@@ -34,7 +36,7 @@ export function PreviewCard({ contact, message }: PreviewCardProps) {
         <Feather name="message-circle" size={16} color={theme.success} />
       </View>
       <View style={[styles.messageBubble, { backgroundColor: theme.backgroundSecondary }]}>
-        <ThemedText style={styles.messageText}>{message}</ThemedText>
+        <ThemedText style={styles.messageText}>{displayMessage}</ThemedText>
       </View>
     </View>
   );
